@@ -1,0 +1,209 @@
+{
+  "version": 4,
+  "app_title": "Pause Financial Safety Demo Plan",
+  "nav": {
+    "placement": "none",
+    "items": []
+  },
+  "pages": [
+    {
+      "id": "page-c897e2e1",
+      "name": "Onboarding + Phone Hub",
+      "route": "/",
+      "item_ref": {
+        "index": 0,
+        "text": "Build the 10-second onboarding and simulated phone hub with a calm indigo/teal safety-console visual direction, realistic baseline chips, seeded benign activity, and navigation across Messages, Browser, Pay, Calls, and QR Scan."
+      },
+      "blocks": [
+        {
+          "id": "onboarding-baseline",
+          "type": "section",
+          "label": "Onboarding Baseline Card",
+          "hint": "Quick chip selections for payment amounts, shopping frequency, channels, and active hours",
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 9,
+          "item_ref": {
+            "index": 0,
+            "text": "Build the 10-second onboarding and simulated phone hub with a calm indigo/teal safety-console visual direction, realistic baseline chips, seeded benign activity, and navigation across Messages, Browser, Pay, Calls, and QR Scan."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "phone-frame",
+          "type": "section",
+          "label": "Simulated Phone Frame",
+          "hint": "Device shell with five section tabs and realistic benign content preview",
+          "x": 5,
+          "y": 0,
+          "w": 5,
+          "h": 9,
+          "item_ref": {
+            "index": 0,
+            "text": "Build the 10-second onboarding and simulated phone hub with a calm indigo/teal safety-console visual direction, realistic baseline chips, seeded benign activity, and navigation across Messages, Browser, Pay, Calls, and QR Scan."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "protection-snapshot",
+          "type": "kpi",
+          "label": "Protection Snapshot",
+          "hint": "Baseline summary, protected status, and calm demo readiness indicators",
+          "x": 10,
+          "y": 0,
+          "w": 2,
+          "h": 5,
+          "item_ref": {
+            "index": 0,
+            "text": "Build the 10-second onboarding and simulated phone hub with a calm indigo/teal safety-console visual direction, realistic baseline chips, seeded benign activity, and navigation across Messages, Browser, Pay, Calls, and QR Scan."
+          },
+          "type_source": "palette"
+        }
+      ],
+      "deleted_ids": []
+    },
+    {
+      "id": "page-5bc5720b",
+      "name": "Scenario + Intervention Demo",
+      "route": "/",
+      "item_ref": {
+        "index": 1,
+        "text": "Implement scripted scam scenario triggers and graduated Guardian interventions that evaluate manipulation signals, baseline mismatch, transaction value, reversibility, and channel trust with plain-language explanations."
+      },
+      "blocks": [
+        {
+          "id": "scenario-launcher",
+          "type": "section",
+          "label": "Scenario Launcher Rail",
+          "hint": "Scripted scam scenarios for urgency, fear, authority, rewards, spoofing, social proof, and curiosity bait",
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 10,
+          "item_ref": {
+            "index": 1,
+            "text": "Implement scripted scam scenario triggers and graduated Guardian interventions that evaluate manipulation signals, baseline mismatch, transaction value, reversibility, and channel trust with plain-language explanations."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "active-phone-section",
+          "type": "section",
+          "label": "Active Phone Section",
+          "hint": "Selected Messages, Browser, Pay, Calls, or QR Scan interaction about to happen",
+          "x": 3,
+          "y": 0,
+          "w": 5,
+          "h": 10,
+          "item_ref": {
+            "index": 1,
+            "text": "Implement scripted scam scenario triggers and graduated Guardian interventions that evaluate manipulation signals, baseline mismatch, transaction value, reversibility, and channel trust with plain-language explanations."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "guardian-intervention",
+          "type": "section",
+          "label": "Guardian Intervention",
+          "hint": "Graduated warning, explanation, cooldown, block, override, and notify actions",
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 10,
+          "item_ref": {
+            "index": 1,
+            "text": "Implement scripted scam scenario triggers and graduated Guardian interventions that evaluate manipulation signals, baseline mismatch, transaction value, reversibility, and channel trust with plain-language explanations."
+          },
+          "type_source": "palette"
+        }
+      ],
+      "deleted_ids": []
+    },
+    {
+      "id": "page-f87a7f84",
+      "name": "Guardian Brain + Timeline",
+      "route": "/",
+      "item_ref": {
+        "index": 2,
+        "text": "Add the Guardian Brain panel and Protection Timeline so users can inspect detected signals, confidence, baseline comparisons, risk scores, intervention levels, prior events, and lessons learned."
+      },
+      "blocks": [
+        {
+          "id": "guardian-brain-panel",
+          "type": "section",
+          "label": "Guardian Brain Panel",
+          "hint": "Signals, confidence, baseline comparison, risk score, and selected intervention level",
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 10,
+          "item_ref": {
+            "index": 2,
+            "text": "Add the Guardian Brain panel and Protection Timeline so users can inspect detected signals, confidence, baseline comparisons, risk scores, intervention levels, prior events, and lessons learned."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "protection-timeline",
+          "type": "timeline",
+          "label": "Protection Timeline",
+          "hint": "Previous events, intervention outcomes, and lessons learned",
+          "x": 5,
+          "y": 0,
+          "w": 7,
+          "h": 10,
+          "item_ref": {
+            "index": 2,
+            "text": "Add the Guardian Brain panel and Protection Timeline so users can inspect detected signals, confidence, baseline comparisons, risk scores, intervention levels, prior events, and lessons learned."
+          },
+          "type_source": "palette"
+        }
+      ],
+      "deleted_ids": []
+    },
+    {
+      "id": "page-0ab63791",
+      "name": "Trusted Circle + Judge Deck",
+      "route": "/",
+      "item_ref": {
+        "index": 3,
+        "text": "Add the Trusted Circle and hidden Judge Control Deck with up to three contacts, mocked notifications, scenario controls, demo reset, and reasoning-panel toggle."
+      },
+      "blocks": [
+        {
+          "id": "trusted-circle",
+          "type": "section",
+          "label": "Trusted Circle",
+          "hint": "Up to three trusted contacts with mocked notification statuses",
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 10,
+          "item_ref": {
+            "index": 3,
+            "text": "Add the Trusted Circle and hidden Judge Control Deck with up to three contacts, mocked notifications, scenario controls, demo reset, and reasoning-panel toggle."
+          },
+          "type_source": "palette"
+        },
+        {
+          "id": "judge-control-deck",
+          "type": "section",
+          "label": "Judge Control Deck",
+          "hint": "Hidden demo controls for triggering scenarios, resetting state, and toggling reasoning visibility",
+          "x": 5,
+          "y": 0,
+          "w": 7,
+          "h": 10,
+          "item_ref": {
+            "index": 3,
+            "text": "Add the Trusted Circle and hidden Judge Control Deck with up to three contacts, mocked notifications, scenario controls, demo reset, and reasoning-panel toggle."
+          },
+          "type_source": "palette"
+        }
+      ],
+      "deleted_ids": []
+    }
+  ],
+  "attached_to_plan": false
+}
