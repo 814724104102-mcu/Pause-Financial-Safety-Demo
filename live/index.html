@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pause · Financial safety</title>
+<link rel="stylesheet" href="/ui.css">
+<header><strong><b>Ⅱ</b> Pause</strong><span>Private workspace · This computer</span></header>
+<main>
+<p class="eyebrow">FINANCIAL SAFETY</p>
+<h1>Before you pay</h1>
+<p>Check a suspicious request or watch for unusual spending. Pause can flag warning signs but cannot stop a transfer.</p>
+<p id="error" role="alert" hidden></p>
+<div class="grid">
+<section>
+<h2>Check a request</h2>
+<div class="switch"><button id="textTab" aria-pressed="true">Message</button><button id="payTab" aria-pressed="false">Payment</button></div>
+<div id="textPane">
+<label for="message">Paste a redacted message</label>
+<textarea id="message" maxlength="3000" placeholder="Remove names, account numbers, passwords and codes first." spellcheck="false" autocomplete="off"></textarea>
+<small>English text is assessed on this computer as you type.</small></div>
+<form id="payPane" hidden autocomplete="off">
+<label>Merchant or recipient alias<input name="merchant" maxlength="100" required></label>
+<div class="row"><label>Amount<input name="amount" type="number" step=".01" min=".01" max="9999999999.99" required></label><label>Currency<select name="currency"><option>GBP</option><option>INR</option><option>USD</option><option>EUR</option></select></label></div>
+<p>Uses available same-currency history. This check never submits or stores a payment.</p>
+<button class="primary">Assess payment</button>
+</form>
+<button id="clear">Clear inputs</button>
+</section>
+<section><h2>Risk assessment</h2>
+<div id="result" role="status">Waiting for a request.</div>
+<small>Points reflect rules, not the probability of fraud. A low score cannot verify a recipient.</small>
+</section>
+</div>
+<section>
+<div class="row"><h2>Bank activity</h2><span id="badge">Off</span></div>
+<p id="status" role="status">Checking local connection…</p>
+<div class="actions"><button class="primary" id="toggle" disabled>Start monitoring</button><button id="alerts" disabled>Enable desktop alerts</button></div>
+<p id="privacy">Monzo · GBP debits from the last 24 hours. Reads your account about once a minute while enabled. Stop to clear loaded history. Closing this tab does not stop polling. Use Stop and clear or shut down the server.</p>
+<div id="feed"></div></section>
+<footer>Unrecognized payment? Contact your bank through its official app or the number printed on your card. Never share a PIN or one-time passcode.</footer>
+</main>
+<script src="/ui.js"></script>
+</html>

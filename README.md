@@ -1,44 +1,44 @@
-# Pause · Financial safety simulator
+# Pause · Financial safety
 
 [![Checks](https://github.com/814724104102-mcu/Pause-Financial-Safety-Demo/actions/workflows/checks.yml/badge.svg)](https://github.com/814724104102-mcu/Pause-Financial-Safety-Demo/actions/workflows/checks.yml)
 
-Pause demonstrates how a financial app could slow down a risky decision. Explore six scripted scenarios or build a fictional payment example with your own amount, pressure signals and recipient context.
+Pause flags risky requests and unusual debit activity. It runs on your computer, with a separate opt-in Android notification monitor. The original scripted scenarios are available in the [training simulator](docs/simulator.md).
 
-![Pause payment simulator and hard block](docs/demo.png)
+![Pause dashboard](docs/live.png)
 
-## Run the demo
+## Start on your computer
 
-Use Python 3.12 on Linux or macOS. The first launch downloads the Reflex frontend toolchain and JavaScript packages.
+From the repository root, use Python 3.12. The live dashboard uses the standard library and does not require Reflex, an AI service or a bank connection.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-reflex run
+python -m live
 ```
 
-Open the frontend address printed by Reflex, normally http://localhost:3000. Keep the development server on a trusted machine.
+Open the full private URL printed in your terminal on the same machine. The dashboard binds to 127.0.0.1 on port 8765 (override with PAUSE_PORT). The fragment contains a session secret. The page removes it after loading. To reconnect after a reload, use the original terminal URL. Do not share the URL, expose the port, run on shared infrastructure or put it behind a public proxy.
 
-## Try a walkthrough
+- **Message** scores redacted English text while you type. Signals include requests for credentials, secrecy, urgent payments and pressure to install remote access tools. Do not paste sensitive data.
+- **Payment** checks a proposed amount and merchant alias. Cold-start thresholds support GBP, INR, EUR and USD. Available bank history is compared only within the same currency. The form sends no payment.
+- **Bank activity** reads debits from one authorized Monzo GBP account after you choose Start monitoring. See [account setup](docs/bank.md). No account is connected by default. Transactions are fetched about once per minute. Posting delays, rate limits and network errors affect timing. Check the last successful sync before relying on the display.
+- **Desktop alerts** are optional. Keep the dashboard open to receive generic notifications for new high-concern debits. Existing rows are visible in the dashboard. Browser permission and background tab throttling affect delivery. Marking a payment reviewed changes only this session.
 
-1. Skip setup for the sample ₹500–₹2,000 payment band, or choose another band.
-2. Expand **Try your own payment scenario**. Enter 25000 and check all four warning signs. Inspect the simulated hard block, then choose **Keep me protected**.
-3. Launch the family emergency scenario. The continue option requires a 12-second pause and an acknowledgement of independent verification.
-4. Inspect the firewall and Guardian Brain. Compare the layer results and decision timeline. The gear opens the judge controls for demo reset.
+Rules flag repeated charges, bursts of payments, unusually large amounts and merchants outside recent history. Scores 30–59 suggest review and 60–100 indicate high concern. These are heuristic points, not calibrated probabilities. There are false alarms and missed scams. Pause cannot confirm fraud, authenticate a recipient, block bank transactions or recover money. For an unrecognized payment, contact the bank directly through a verified channel.
 
-## How scoring works
+## Android device monitoring
 
-The deterministic score weights manipulation at 30%, baseline mismatch and amount at 20% each, and irreversibility and channel distrust at 15% each. The five levels start at 0, 20, 40, 60 and 80. They progress from quiet recording to a badge, warning, timed verification and a typed override. Scripted examples use fixed inputs for repeatability. The custom check uses the selected typical payment band and replaces the previous custom card.
+[Pause Device setup and device test checklist](android/README.md) · Android 8.1 or later.
 
-**Use fictional data only.** Reflex processes input on the server. The simulated phone, traffic, trusted contact messages and payments do not access actual accounts or send money. Scores are illustrative, not fraud probabilities. A low score does not establish safety.
+After reviewing Android's broad notification permission, explicitly select one app and start monitoring. Only newly posted notifications from that app are checked during the session. The companion has no network permission, stores no message history and does not share data with the desktop dashboard. It cannot see content hidden by Android. Stop monitoring and revoke access in Android settings when finished. Debug APKs from successful Android workflow runs are for testing only.
 
-## Verify
+## Privacy and shutdown
+
+The local server holds bank history and review status in memory. Stop and clear removes the current feed and discards in-flight results. Other open tabs may display old information until refreshed. **Closing a tab does not stop polling.** Press Ctrl+C in the terminal to shut down and invalidate the local access secret. Unset bank credentials and revoke provider access when finished. Use a private device and trusted browser, since extensions or local users may have access to displayed information.
+
+## Verification
 
 ```sh
-python -m pip install pytest
+python -m pip install -r requirements.txt pytest
 python -m pytest -q
+sh android/test.sh
 ```
 
-Tests cover scoring boundaries, baseline changes, overlapping scans, decision gates and reset behavior. The original [design blueprint](assets/pause-hackathon-blueprint.md) describes the wider concept.
-
-For a mobile browser smoke test, install the Playwright Python package and run `python scripts/browser_check.py` against the running app on localhost port 3000 with Chromium at /usr/bin/chromium.
+With Python Playwright and Chromium at /usr/bin/chromium, run `python -m scripts.live_check` to exercise the dashboard with synthetic data. The bank connector tests mock HTTP responses and do not test provider eligibility. Android instructions cover building and physical-device checks. The live dashboard and simulation have separate processes and state.
