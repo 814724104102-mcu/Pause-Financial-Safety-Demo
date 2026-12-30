@@ -80,7 +80,7 @@ def risk_meter() -> rx.Component:
     return rx.el.div(
         rx.el.div(
             rx.el.span(
-                "On-device risk score",
+                "Simulated risk score",
                 class_name="text-[11px] font-medium text-indigo-200/60",
             ),
             rx.el.span(
@@ -218,7 +218,7 @@ def critical_actions() -> rx.Component:
         rx.el.div(
             rx.icon("lock", class_name="h-4 w-4 shrink-0 text-red-300"),
             rx.el.p(
-                "This payment is blocked on your device. Nothing has been sent.",
+                "This payment is blocked in this demo. Nothing has been sent.",
                 class_name="text-xs font-semibold text-red-100",
             ),
             class_name="flex items-center gap-2 rounded-2xl border border-red-400/25 bg-red-400/[0.08] p-4",

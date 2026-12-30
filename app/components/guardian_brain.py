@@ -358,7 +358,7 @@ def timeline_body() -> rx.Component:
                     class_name="text-2xl font-semibold tracking-tight text-white",
                 ),
                 rx.el.p(
-                    "events on device",
+                    "session events",
                     class_name="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-indigo-200/45",
                 ),
                 class_name="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4",
@@ -428,7 +428,7 @@ def timeline_empty() -> rx.Component:
         ),
         rx.el.p(
             "Everything is quiet. As scenarios play out, each decision and the lesson it "
-            "taught will be listed here — stored only on this device.",
+            "taught will be listed here — stored only in this demo.",
             class_name="mt-2 max-w-md text-xs font-medium leading-relaxed text-indigo-200/60",
         ),
         class_name="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.02] px-6 py-12 text-center",

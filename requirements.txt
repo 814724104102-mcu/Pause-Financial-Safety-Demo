@@ -1,3 +1,2 @@
-
 reflex[db]==0.9.8
-google-genai
+greenlet>=3.1,<4

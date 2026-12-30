@@ -333,12 +333,13 @@ def firewall_panel() -> rx.Component:
         rx.el.div(
             rx.icon("cpu", class_name="h-4 w-4 shrink-0 text-teal-300"),
             rx.el.p(
-                "Every check above runs locally on this device. Nothing is uploaded, "
-                "nothing is stored after a reset.",
+                "This traffic is simulated by the demo server. "
+                "Use fictional details only.",
                 class_name="text-xs font-medium leading-relaxed text-teal-100/80",
             ),
             class_name="mt-5 flex items-start gap-3 rounded-2xl border border-teal-300/15 bg-teal-400/[0.06] p-4",
         ),
         on_mount=FirewallState.start_heartbeat,
+        on_unmount=FirewallState.stop_heartbeat,
         class_name="w-full rounded-3xl border border-white/10 bg-white/[0.03] p-6",
     )

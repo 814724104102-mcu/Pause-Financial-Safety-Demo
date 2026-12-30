@@ -169,7 +169,7 @@ def notifications_block() -> rx.Component:
             ),
             rx.el.p(
                 "Nothing sent yet. During a serious intervention you can share the signals "
-                "with your first contact — the message is simulated and never leaves this device.",
+                "with your first contact — the message is simulated and no notification is sent.",
                 class_name="mt-2 text-xs font-medium leading-relaxed text-indigo-200/55",
             ),
         ),

@@ -42,7 +42,7 @@ def top_bar() -> rx.Component:
                     class_name="h-2 w-2 rounded-full bg-teal-300 animate-pulse"
                 ),
                 rx.el.span(
-                    "On-device · no network",
+                    "Simulation only",
                     class_name="text-xs font-medium text-teal-200",
                 ),
                 class_name="flex items-center gap-2 rounded-full border border-teal-300/20 bg-teal-400/[0.08] px-3 py-1.5 w-fit",
@@ -65,7 +65,7 @@ def intro_copy() -> rx.Component:
             class_name="mt-4 text-4xl md:text-5xl font-semibold leading-[1.1] tracking-tight text-white max-w-xl",
         ),
         rx.el.p(
-            "No course, no quiz. Four taps seed a private behavioural baseline, then you step "
+            "No course, no quiz. Four taps seed a simulated behavioural baseline, then you step "
             "straight into an ordinary day on your phone — messages, browsing, payments, calls and scans.",
             class_name="mt-5 max-w-xl text-base font-medium leading-relaxed text-indigo-200/65",
         ),
@@ -147,7 +147,7 @@ def hub_view() -> rx.Component:
                     "shield-check", class_name="h-4 w-4 shrink-0 text-teal-300"
                 ),
                 rx.el.p(
-                    "Local-first protection is active.",
+                    "Demo mode · no money moves.",
                     class_name="text-[11px] font-medium leading-relaxed text-teal-100/70",
                 ),
                 class_name="mt-auto flex items-start gap-2 rounded-xl border border-teal-300/15 bg-teal-400/[0.06] p-3",

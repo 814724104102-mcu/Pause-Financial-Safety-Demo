@@ -30,7 +30,13 @@ class JudgeState(rx.State):
         from app.states.onboarding_state import OnboardingState
         from app.states.trusted_circle_state import TrustedCircleState
 
+        from app.states.workspace_state import WorkspaceState
+        workspace = await self.get_state(WorkspaceState)
+        workspace.active_section = "device"
         guardian = await self.get_state(GuardianState)
+        from app.states.guardian_state import SCENARIOS
+        guardian.scenarios = list(SCENARIOS)
+        guardian.generation += 1
         guardian.injected_ids = []
         guardian.active_id = ""
         guardian.overlay_open = False

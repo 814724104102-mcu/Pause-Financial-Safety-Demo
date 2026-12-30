@@ -177,5 +177,6 @@ def phone_frame() -> rx.Component:
                 "relative flex h-[720px] w-full max-w-[380px] flex-col overflow-hidden rounded-[2.5rem] border border-white/10 bg-[#0B1020] transition-colors duration-700",
             ),
         ),
+        id="pause-phone",
         class_name="relative rounded-[3rem] border border-white/10 bg-gradient-to-b from-white/10 to-white/[0.02] p-3",
     )

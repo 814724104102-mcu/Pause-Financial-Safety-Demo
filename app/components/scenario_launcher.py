@@ -1,3 +1,4 @@
+from app.components.payment_check import payment_check
 import reflex as rx
 
 from app.states.guardian_state import GuardianState, Scenario
@@ -96,6 +97,7 @@ def scenario_card(scenario: Scenario, **props) -> rx.Component:
 
 def scenario_launcher() -> rx.Component:
     return rx.el.section(
+        payment_check(),
         rx.el.div(
             rx.el.div(
                 rx.icon("flask-conical", class_name="h-4 w-4 text-teal-300"),
@@ -114,7 +116,7 @@ def scenario_launcher() -> rx.Component:
         ),
         rx.el.p(
             "Each card injects a scripted attempt into one channel of the phone. Risk is scored "
-            "on-device from manipulation pressure, baseline mismatch, value, reversibility and "
+            "from manipulation pressure, baseline mismatch, value, reversibility and "
             "channel trust — the score alone decides how loudly Pause responds.",
             class_name="mt-3 text-sm font-medium leading-relaxed text-indigo-200/60",
         ),
@@ -128,7 +130,7 @@ def scenario_launcher() -> rx.Component:
         rx.el.div(
             rx.icon("file-clock", class_name="h-4 w-4 shrink-0 text-teal-300"),
             rx.el.p(
-                f"{GuardianState.events.length()} events recorded on device · "
+                f"{GuardianState.events.length()} events in this session · "
                 f"{GuardianState.quiet_records} kept quiet · "
                 f"{GuardianState.serious_records} needed you",
                 class_name="text-xs font-medium text-teal-100/80",

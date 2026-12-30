@@ -348,7 +348,7 @@ EMPTY_SCENARIO: Scenario = {
 
 
 class GuardianState(rx.State):
-    """Deterministic on-device risk scoring and graduated interventions."""
+    """Deterministic simulated risk scoring and graduated interventions."""
 
     scenarios: list[Scenario] = SCENARIOS
 
@@ -358,6 +358,7 @@ class GuardianState(rx.State):
     outcomes: dict[str, str] = {}
     events: list[GuardianEvent] = []
 
+    generation: int = 0
     cooldown_left: int = 0
     verify_ack: bool = False
     override_text: str = ""
@@ -497,11 +498,26 @@ class GuardianState(rx.State):
         )
 
     def _reset_intervention(self):
+        self.generation += 1
         self.cooldown_left = 0
         self.verify_ack = False
         self.override_text = ""
         self.contact_notified = False
         self.notified_contact = ""
+
+    @rx.event
+    async def check_payment(self, form: dict):
+        from app.check import payment
+        from app.states.onboarding_state import OnboardingState
+
+        baseline = await self.get_state(OnboardingState)
+        try:
+            example = payment(form, baseline.typical_amount)
+        except ValueError as error:
+            return rx.toast(str(error))
+        score = _score(example)
+        self.scenarios = [*SCENARIOS, {**example, "risk_score": score, "level": _level(score)}]
+        return GuardianState.launch("custom")
 
     @rx.event
     async def launch(self, scenario_id: str):
@@ -513,13 +529,19 @@ class GuardianState(rx.State):
             return
         if scenario_id not in self.injected_ids:
             self.injected_ids.append(scenario_id)
+        from app.states.workspace_state import WorkspaceState
+
+        workspace = await self.get_state(WorkspaceState)
+        workspace.active_section = "device"
         device = await self.get_state(DeviceState)
         device.active_tab = scenario["channel"]
         self._reset_intervention()
         self.active_id = scenario_id
+        self.outcomes.pop(scenario_id, None)
         firewall = await self.get_state(FirewallState)
         firewall._begin_scan(dict(scenario))
-        yield FirewallState.run_scan
+        yield FirewallState.run_scan(firewall.scan_generation)
+        yield rx.call_script("requestAnimationFrame(() => document.getElementById('pause-phone')?.scrollIntoView({block: 'center'}))")
         if scenario["level"] == 1:
             self.overlay_open = False
             self._log(scenario, "recorded silently")
@@ -532,29 +554,22 @@ class GuardianState(rx.State):
         self._log(scenario, "intervention shown")
         if scenario["level"] == 4:
             self.cooldown_left = COOLDOWN_SECONDS
-            yield GuardianState.run_cooldown
+            yield GuardianState.run_cooldown(self.generation)
 
     @rx.event
     def open_scenario(self, scenario_id: str):
-        scenario = self._find(scenario_id)
-        if scenario["level"] < 3:
-            return
-        self._reset_intervention()
-        self.active_id = scenario_id
-        self.overlay_open = True
-        if scenario["level"] == 4:
-            self.cooldown_left = COOLDOWN_SECONDS
-            return GuardianState.run_cooldown
+        if scenario_id in self.injected_ids and self._find(scenario_id)["level"] >= 3:
+            return GuardianState.launch(scenario_id)
 
     @rx.event(background=True)
-    async def run_cooldown(self):
+    async def run_cooldown(self, generation: int):
         while True:
             await asyncio.sleep(1)
             async with self:
-                if self.cooldown_left <= 0:
+                if self.generation != generation or self.cooldown_left <= 0:
                     return
                 self.cooldown_left -= 1
-                if self.cooldown_left <= 0:
+                if self.generation != generation or self.cooldown_left <= 0:
                     return
 
     @rx.event
@@ -569,6 +584,8 @@ class GuardianState(rx.State):
     async def stop_now(self):
         from app.states.firewall_state import FirewallState
 
+        if not self.overlay_open:
+            return
         scenario = self.active
         firewall = await self.get_state(FirewallState)
         firewall._resolve("stopped", True)
@@ -577,7 +594,7 @@ class GuardianState(rx.State):
         self.overlay_open = False
         self._reset_intervention()
         return rx.toast(
-            "Stopped. Nothing left your device.",
+            "Stopped. No payment was made.",
             duration=4000,
             close_button=True,
         )
@@ -587,6 +604,8 @@ class GuardianState(rx.State):
         from app.states.firewall_state import FirewallState
 
         scenario = self.active
+        if not self.overlay_open or scenario["level"] not in (3, 4):
+            return
         if scenario["level"] == 4 and not self.can_continue:
             return
         firewall = await self.get_state(FirewallState)
@@ -596,7 +615,7 @@ class GuardianState(rx.State):
         self.overlay_open = False
         self._reset_intervention()
         return rx.toast(
-            "Continued. Pause recorded your decision on this device.",
+            "Continued. Pause recorded your decision in this demo.",
             duration=4000,
             close_button=True,
         )
@@ -605,7 +624,7 @@ class GuardianState(rx.State):
     async def confirm_override(self):
         from app.states.firewall_state import FirewallState
 
-        if not self.override_ok:
+        if not self.overlay_open or self.active["level"] != 5 or not self.override_ok:
             return
         scenario = self.active
         firewall = await self.get_state(FirewallState)
@@ -615,7 +634,7 @@ class GuardianState(rx.State):
         self.overlay_open = False
         self._reset_intervention()
         return rx.toast(
-            "Block overridden. This decision stays on your device.",
+            "Block overridden. This decision stays in this demo.",
             duration=4000,
             close_button=True,
         )
@@ -624,6 +643,8 @@ class GuardianState(rx.State):
     async def notify_contact(self):
         from app.states.trusted_circle_state import TrustedCircleState
 
+        if not self.overlay_open or self.contact_notified:
+            return
         scenario = self.active
         circle = await self.get_state(TrustedCircleState)
         name = circle._record(
@@ -647,6 +668,8 @@ class GuardianState(rx.State):
 
     @rx.event
     def dismiss(self):
+        if not self.overlay_open:
+            return
         scenario = self.active
         self.outcomes[scenario["id"]] = "left open"
         self.overlay_open = False
@@ -656,6 +679,7 @@ class GuardianState(rx.State):
     async def clear_demo(self):
         from app.states.firewall_state import FirewallState
 
+        self.scenarios = list(SCENARIOS)
         self.injected_ids = []
         self.active_id = ""
         self.overlay_open = False
