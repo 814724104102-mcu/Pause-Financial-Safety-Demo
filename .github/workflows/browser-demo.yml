@@ -1,0 +1,23 @@
+name: Hosted Pause demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs/index.html', 'scripts/web_check.py']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: python scripts/build_web.py && git diff --exit-code --stat docs/index.html
+      - run: python -m pip install playwright
+      - name: Verify hosted dashboard in Chrome
+        run: |
+          url="https://raw.githack.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/index.html"
+          curl --retry 3 -fsSL "$url" -o /tmp/pause.html
+          cmp docs/index.html /tmp/pause.html
+          CHROME_BIN=$(command -v google-chrome) python -u scripts/web_check.py "$url"
+          echo "[Open Pause]($url)" >> "$GITHUB_STEP_SUMMARY"
