@@ -55,3 +55,35 @@ def test_signed():
 def test_invalid(text):
     with pytest.raises(ValueError):
         parse_csv(text)
+
+
+@pytest.mark.parametrize("ref", ["", "-", "N/A", "0"])
+def test_unreferenced_rows_are_distinct(ref):
+    text = "Date,Description,Debit,UTR\n" + f"2026-02-01 11:10,Shop,15,{ref}\n" * 2
+    rows = parse_csv(text)
+    assert len(rows) == 2 and rows[0]["id"] != rows[1]["id"]
+    assert rows == parse_csv(text)
+
+
+def test_status_filtering():
+    rows = parse_csv(
+        "Date,Description,Amount,Type,Status\n2026-02-01,A,200,DR,Failed\n2026-02-01,B,50,DR,Successful"
+    )
+    assert [row["amount"] for row in rows] == [50]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        "Debit,Type\n2026-01-01,A,10,CR",
+        "Debit,Credit,Type\n2026-01-01,A,,10,DR",
+        "Debit\n2026-01-01,A,",
+        "Amount,Type\n2026-01-01,A,-20,Credit",
+        "Amount,Credit\n2026-01-01,A,-20,50",
+        "Debit,CCY\n2026-01-01,A,10,USD",
+        "Debit,Status\n2026-01-01,A,10,Unclear",
+    ],
+)
+def test_ambiguous_imports(data):
+    with pytest.raises(ValueError):
+        parse_csv("Date,Description," + data)

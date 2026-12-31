@@ -4,13 +4,13 @@ import ipaddress
 import re
 import unicodedata
 from decimal import Decimal
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
-from .risk import analyze as base_analyze
+from .risk import _requests, analyze as base_analyze
 
 _UPI_ADVICE = (
     "Verify the recipient and amount independently in your UPI app. "
-    "A payment QR sends money. Receiving a refund never requires your UPI PIN."
+    "Approving a payment QR can send money. Receiving a refund never requires your UPI PIN."
 )
 _URL_ADVICE = (
     "Open your bank's app independently. This check only inspects the URL text "
@@ -44,13 +44,20 @@ def _money(value):
     return amount
 
 
+_MANDATE = r"\b(?:mandate|auto[ -]?pay|recurring (?:debit|payment)|standing instruction|subscription)\b|ऑटोपे|தானியங்கி கட்டணம்"
+_MANDATE_ADVICE = (
+    "A mandate may authorize future debits. Confirm the maximum amount, frequency, "
+    "payee and end date in the official app before authorizing anything."
+)
+
+
 def _parse_payment(text):
     if not text.lower().startswith("upi:"):
         return {"pa": text}
     parts = urlsplit(text)
     if parts.netloc.lower() != "pay" or parts.path not in ("", "/") or "#" in text:
         raise ValueError
-    if re.search(r"%(?![\da-fA-F]{2})", text):
+    if re.search(r"%(?![0-9a-fA-F]{2})", text):
         raise ValueError
     fields = {}
     for key, value in parse_qsl(
@@ -63,6 +70,10 @@ def _parse_payment(text):
         key = key.lower()
         if not re.fullmatch(r"[a-z0-9_-]+", key) or key in fields or _unsafe(value):
             raise ValueError
+        # Reject another decode pass or an apparent nested payment field.
+        # A plain ampersand inside a name such as A%26B is fine.
+        if re.search(r"%[0-9a-fA-F]{2}|[;&?#]\s*[a-z0-9_-]+\s*=", value, re.I):
+            raise ValueError
         fields[key] = value
     return fields
 
@@ -73,6 +84,14 @@ def inspect_upi(text, expected_name="", expected_amount=""):
         text = text.strip()
         if not text or len(text) > 8192 or _unsafe(text):
             raise ValueError
+        if re.match(r"upi://(?:mandate|autopay)(?:[/?]|$)", text, re.I):
+            return _report(
+                [(90, "UPI mandate or recurring authorization.")], _MANDATE_ADVICE
+            )
+        if re.match(r"upi://collect(?:[/?]|$)", text, re.I):
+            return _report(
+                [(90, "UPI collect request may debit your account.")], _UPI_ADVICE
+            )
         fields = _parse_payment(text)
         vpa = fields.get("pa", "")
         if not re.fullmatch(
@@ -88,6 +107,30 @@ def inspect_upi(text, expected_name="", expected_amount=""):
             _UPI_ADVICE,
         )
 
+    if any(
+        key.startswith(("mandate", "autopay", "recur"))
+        or key
+        in {
+            "umn",
+            "validitystart",
+            "validityend",
+            "amrule",
+            "revokeable",
+            "blockfund",
+            "revokable",
+            "revoke",
+            "frequency",
+            "validitystartdate",
+            "validityenddate",
+        }
+        for key in fields
+    ) or any(
+        re.search(_MANDATE, _clean(fields.get(k, "")))
+        for k in ("tn", "type", "txntype", "purpose")
+    ):
+        flags.append(
+            (85, "Possible recurring mandate. Check debit limits, schedule and expiry.")
+        )
     if fields.get("cu", "INR").upper() != "INR":
         flags.append((80, "Unexpected currency for this INR check."))
     if target and amount is None:
@@ -95,6 +138,17 @@ def inspect_upi(text, expected_name="", expected_amount=""):
     elif target and amount != target:
         flags.append((90, "Payment amount differs from the expected amount."))
     if "mam" in fields:
+        try:
+            minimum = _money(fields["mam"])
+            if amount is not None and minimum > amount:
+                raise ValueError
+        except ValueError:
+            flags.append(
+                (
+                    85,
+                    "Minimum payment amount is invalid or conflicts with the requested amount.",
+                )
+            )
         flags.append((35, "Minimum amount specified. Check the final debit carefully."))
     claimed = _clean(fields.get("pn", ""))
     expected_name = _clean(str(expected_name or ""))
@@ -107,8 +161,18 @@ def inspect_upi(text, expected_name="", expected_amount=""):
         flags.append((85, "Claimed recipient differs from the expected name."))
     elif expected_name:
         comparison = "Text matches only"
-    if any(k in fields for k in ("url", "redirect", "callback")):
-        flags.append((40, "Payment includes a separate link."))
+    link_scores = [
+        inspect_link(fields[key])["score"]
+        for key in ("url", "redirect", "callback")
+        if key in fields
+    ]
+    if link_scores:
+        flags.append(
+            (
+                max(40, *link_scores),
+                "Payment includes a separate link. Verify it independently.",
+            )
+        )
     note = _clean(fields.get("tn", "") + " " + claimed)
     if re.search(_RECEIVE, note):
         flags.append(
@@ -116,7 +180,7 @@ def inspect_upi(text, expected_name="", expected_amount=""):
         )
     if re.search(_CODE, note):
         flags.append((65, "Payment description mentions a credential."))
-    if "collect" in note:
+    if re.search(r"\bcollect\b", note):
         flags.append((40, "Collect language can disguise an outgoing payment."))
     local, handle = vpa.split("@")
     return _report(
@@ -149,6 +213,19 @@ def inspect_link(text):
             or "%" in url.hostname
         ):
             raise ValueError
+        if url.netloc.endswith(":") or url.hostname.endswith(".."):
+            raise ValueError
+        # Decode once for inspection only. Repeated encoding or control characters
+        # are ambiguous across clients and must not be treated as trusted links.
+        if re.search(r"%(?![0-9a-fA-F]{2})", text):
+            raise ValueError
+        path, query, fragment = [
+            unquote(part, errors="strict")
+            for part in (url.path, url.query, url.fragment)
+        ]
+        for part in (path, query, fragment):
+            if _unsafe(part) or "\\" in part or re.search(r"%[0-9a-fA-F]{2}", part):
+                raise ValueError
         host = url.hostname.rstrip(".").encode("idna").decode("ascii").lower()
         port = url.port
         try:
@@ -209,7 +286,13 @@ def inspect_link(text):
         flags.append(
             (65, "Banking or refund wording combined with an action in the hostname.")
         )
-    if url.path.lower().endswith((".apk", ".exe", ".msi", ".scr")):
+    if re.search(
+        r"(?:^|[?&])(?:url|redirect(?:_uri)?|next|return|target|continue)=(?:https?:)?//",
+        query,
+        re.I,
+    ):
+        flags.append((60, "Redirect field includes a second destination."))
+    if re.search(r"\.(?:apk|exe|msi|scr)(?:$|[;/?&#])", path + "?" + query, re.I):
         flags.append((80, "Link points to an installable file."))
     return _report(flags, _URL_ADVICE, host=host)
 
@@ -222,12 +305,22 @@ _ACTION = r"बताएं|बताओ|भेजें|भेजो|साझ�
 def analyze(text):
     base = base_analyze(text)
     flags = []
-    message = _clean("".join(c for c in text if unicodedata.category(c) != "Cf"))
+    message = _requests(text)
     context = re.sub(
         r"never (?:enter|share)|do not (?:enter|share)|don['’]t (?:enter|share)|मत बताओ|साझा न करें|பகிர வேண்டாம்|பகிராதீர்கள்",
         "",
         message,
     )
+    if re.search(_MANDATE, message) and re.search(
+        r"\b(?:approve|activate|authorize|authorise|confirm|refund|cashback|accept|verify)\b|स्वीकृत|ஒப்புதல்",
+        message,
+    ):
+        flags.append(
+            (
+                65,
+                "A mandate may authorize future debits. Check the payee, limit and frequency.",
+            )
+        )
     if re.search(_RECEIVE, message) and re.search(
         r"collect|approve|qr|scan|स्कैन|ஸ்கேன்|" + _CODE, message
     ):
@@ -239,11 +332,10 @@ def analyze(text):
         )
     if re.search(r"collect request|upi collect|कलेक्ट रिक्वेस्ट|கலெக்ட்", message):
         flags.append((40, "A collect request can authorize a debit."))
-    if (
-        re.search(_CODE, context)
-        and re.search(_ACTION, context)
-        and not any("credential" in x for x in base["reasons"])
-    ):
+    if any(
+        re.search(_CODE, clause) and re.search(_ACTION, clause)
+        for clause in re.split(r"[.!?।]", context)
+    ) and not any("credential" in x for x in base["reasons"]):
         flags.append((80, "Possible request for a PIN or one-time code."))
     if re.search(r"digital arrest|डिजिटल अरेस्ट|डिजिटल गिरफ्तारी|டிஜிட்டல் கைது", message):
         flags.append(

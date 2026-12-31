@@ -4,7 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.content.ComponentName;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.*;
 import java.util.ArrayList;
 import java.util.TreeMap;
+import java.util.HashMap;
 
 public final class MainActivity extends Activity {
     private NotificationManager manager;
@@ -23,6 +24,7 @@ public final class MainActivity extends Activity {
     private Spinner apps;
     private LinearLayout body;
     private final ArrayList<String> packages = new ArrayList<>();
+    private final HashMap<String, Integer> ids = new HashMap<>();
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             refresh();
@@ -49,8 +51,17 @@ public final class MainActivity extends Activity {
         return view;
     }
 
+    private void openSettings(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException denied) {
+            Toast.makeText(this, "Open notification settings manually on this device.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(
             Listener.CHANNEL, "Risk warnings", NotificationManager.IMPORTANCE_HIGH));
@@ -72,35 +83,43 @@ public final class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33 && !manager.areNotificationsEnabled()) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
             } else {
-                startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                openSettings(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
                     .putExtra(Settings.EXTRA_CHANNEL_ID, Listener.CHANNEL));
             }
         });
+        button("Open app notification settings", v -> openSettings(
+            new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
         button("2   Grant or revoke notification access", v ->
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+            openSettings(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         label("3   Choose your financial app", 18);
         TreeMap<String,String> choices = new TreeMap<>();
-        choices.put("— Select an app —", "");
+        packages.add("");
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo info : getPackageManager().queryIntentActivities(launcher, 0)) {
             String pkg = info.activityInfo.packageName;
-            if (!pkg.equals(getPackageName()) && !choices.containsValue(pkg))
-                choices.put(info.loadLabel(getPackageManager()) + " · " + pkg, pkg);
+            if (!pkg.equals(getPackageName()) && !ids.containsKey(pkg)) {
+                ids.put(pkg, info.activityInfo.applicationInfo.uid);
+                String label = info.loadLabel(getPackageManager()).toString()
+                    .replaceAll("[\\p{Cc}\\p{Cf}]", " ");
+                choices.put(pkg + " · " + label, pkg);
+            }
         }
         packages.addAll(choices.values());
+        ArrayList<String> labels = new ArrayList<>();
+        labels.add("— Select an app —");
+        labels.addAll(choices.keySet());
         apps = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,
-            new ArrayList<>(choices.keySet()));
+            labels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         apps.setAdapter(adapter);
-        apps.setSelection(Math.max(0, packages.indexOf(Listener.selected == null ? "" : Listener.selected)));
+        apps.setSelection(Math.max(0, packages.indexOf(Listener.session.selected() == null ? "" : Listener.session.selected())));
         body.addView(apps);
         start = button("Start monitoring selected app", v -> {
             int index = apps.getSelectedItemPosition();
-            if (index > -1 && !packages.get(index).isEmpty() && ready() && Listener.selected == null) {
-                Listener.selected = packages.get(index);
-            } else {
+            if (index <= 0 || !Listener.session.start(packages.get(index), ids.get(packages.get(index)), ready())) {
                 Toast.makeText(this, "Select an app and enable both permissions.", Toast.LENGTH_SHORT).show();
             }
             refresh();
@@ -115,18 +134,17 @@ public final class MainActivity extends Activity {
     }
 
     private boolean ready() {
-        return Listener.connected && Listener.canWarn(manager)
-            && manager.isNotificationListenerAccessGranted(new ComponentName(this, Listener.class));
+        return Listener.ready(this, manager);
     }
 
     private void refresh() {
         boolean available = ready();
-        if (!available && Listener.selected != null) Listener.stopSession(manager);
-        boolean active = Listener.selected != null;
+        if (!available && Listener.session.selected() != null) Listener.stopSession(manager);
+        boolean active = Listener.session.selected() != null;
         apps.setEnabled(!active);
         start.setEnabled(available && !active);
         stop.setEnabled(active);
-        status.setText(active ? "Monitoring " + Listener.selected + " · Warnings: " + Listener.warnings
+        status.setText(active ? "Monitoring " + Listener.session.selected() + " · Warnings: " + Listener.session.warnings()
             : available ? "Off · Ready to start" : "Off · Check both permissions and listener connection");
     }
 

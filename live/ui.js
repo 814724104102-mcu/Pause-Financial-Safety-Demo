@@ -17,6 +17,7 @@ async function api(path, body = {}) {
     method:"POST", headers:{"Content-Type":"application/json", Authorization:"Bearer "+token},
     body:JSON.stringify(body), signal:AbortSignal.timeout(6000)
   });
+  if(response.status===403) lockScreen();
   if (!response.ok) throw Error(response.status===400 ? "Check your inputs or bank configuration." : "Reopen the private URL printed by Pause.");
   return response.json();
 }
@@ -77,6 +78,7 @@ for (const tab of ["text","pay","upi","link"]) {
   };
 }
 
+let failures=0;
 let enabled = false, alerts = false, previous = "", requestId = 0;
 const notified = new Set();
 function render(data) {
@@ -130,10 +132,17 @@ async function refresh(action="status",body={}) {
     const data = await api(action,body);
     if (action === "stop") el("clear").click();
     if (current!==requestId) return;
+    failures=0;
     error("");
     render(data);
   } catch(err) {
     if (current!==requestId) return;
+    if(!el("badge"))return;
+    if(action==="status" && ++failures>=3){
+      lockScreen("Connection lost. This tab was cleared. Verify server status at the terminal.");
+      return;
+    }
+    el("feedStatus").textContent = "Session unavailable. Check the local server.";
     el("badge").textContent = "Offline";
     el("status").textContent = "Monitoring status unavailable. Check your local server.";
     error(err.message);
@@ -145,9 +154,20 @@ el("alerts").onclick = async () => {
   el("alerts").textContent = alerts ? "Disable desktop alerts" : "Enable desktop alerts";
   if (!alerts && Notification.permission !== "granted") error("Desktop notifications were not allowed.");
 };
+function lockScreen(reason="Session closed. Restart Pause from the terminal to reconnect."){
+  clearTimeout(timer);
+  clearInterval(countdown);
+  contacts.length=0;
+  previous=lastIndia="";
+  document.body.replaceChildren(node("main",reason));
+}
+el("quit").onclick=async()=>{
+  try {await api("quit"); lockScreen();}
+  catch {error("Close the server with Ctrl+C in your terminal.");}
+};
 function connect(){
 if (token) {
   refresh();
-  setInterval(()=>refresh(),3000);
+  setInterval(()=>{if(el("badge"))refresh();},3000);
 } else error("Open the full private URL from the terminal to connect.");
 }

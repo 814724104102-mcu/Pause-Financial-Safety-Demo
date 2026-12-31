@@ -12,9 +12,10 @@ Date,Time,Description,Debit,Reference
 15/05/2026,10:12,Example clinic,"1,200.00",fictional2
 ```
 
-- Bank exports may use Txn Date, Narration, Withdrawal Amt., Deposit Amt. and Chq./Ref.No. Positive withdrawal amounts are outgoing. Credit-only lines are skipped.
+- Bank exports may use Txn Date, Narration, Withdrawal Amt., Deposit Amt. and Chq./Ref.No. Positive withdrawal amounts are outgoing. Credit-only lines are skipped when a positive Credit value or explicit credit direction is present. Keep Debit and Credit together if the export includes incoming payments. A blank debit without a credit indicator fails validation.
 - For UPI exports use Date, Payee, Amount, Type and UTR. Use DR or CR for direction. Without Type, only negative Amount values count as debits. For positive outgoing values, name the column Debit.
-- Use one unique reference per payment. Identical rows with the same reference count once. Conflicting references fail the import. Without references, repeated identical payments can collapse into one. Date-only rows use midnight IST and cannot establish timing within a day.
+- Use one unique reference per payment. Identical rows with the same reference count once. Conflicting references fail the import. When references are absent or placeholders such as N/A, every occurrence counts separately, even for identical amounts, times and merchant labels. Remove genuinely duplicated export rows yourself. Date-only rows use midnight IST and cannot establish timing within a day.
+- If a Status column is present, failed, declined, cancelled, reversed and refunded rows are excluded. Pending debits are included. Unexpected status labels and contradictory debit and credit fields invalidate the file.
 - Retain only short merchant labels. Pause masks many long digit sequences and UPI addresses in displayed labels and hashes transaction references. This is **not anonymization**. Names and other personal information can remain. Remove sensitive material before import.
 
 ## Coverage

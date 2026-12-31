@@ -74,7 +74,8 @@ _COLUMNS = {
         "chqrefno",
         "refnochequeno",
     },
-    "currency": {"currency", "currencycode"},
+    "currency": {"currency", "currencycode", "ccy", "transactioncurrency"},
+    "status": {"status", "transactionstatus", "txnstatus"},
 }
 _MONEY = re.compile(
     r"(?:₹|INR|RS\.?)?\s*([+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\.[0-9]{1,2})?)",
@@ -159,9 +160,12 @@ def _parse(text):
         "debit",
     }.intersection(columns):
         raise ValueError("Provide Date, Description and Debit or Amount.")
-    if "debit" in columns and "amount" in columns:
+    if "amount" in columns and ("debit" in columns or "credit" in columns):
         raise ValueError("Choose either Debit or Amount.")
     rows = {}
+    occurrences = {}
+    debits = {"dr", "debit", "withdrawal", "paid", "sent"}
+    credits = {"cr", "credit", "deposit", "received", "refund"}
     count = 0
     for cells in reader:
         if not cells:
@@ -176,32 +180,62 @@ def _parse(text):
         row = {field: cells[index].strip() for field, index in columns.items()}
         if row.get("currency", "INR").upper() != "INR":
             raise ValueError("Expected INR.")
+        timestamp, timed = _timestamp((row["date"] + " " + row.get("time", "")).strip())
+        status = row.get("status", "success").casefold()
+        if status in {
+            "declined",
+            "failed",
+            "cancelled",
+            "canceled",
+            "reversed",
+            "refunded",
+        }:
+            continue
+        if status not in {
+            "success",
+            "successful",
+            "completed",
+            "posted",
+            "settled",
+            "pending",
+            "processed",
+        }:
+            raise ValueError("Unknown transaction status.")
+        kind = row.get("type", "").lower().rstrip(".")
+        if "type" in columns and kind not in debits | credits:
+            raise ValueError("Expected DR or CR.")
         value = _money(row.get("debit", row.get("amount", "")))
         if "debit" in columns:
             credit = _money(row.get("credit", ""))
             if value < 0 or credit < 0 or (credit and value):
                 raise ValueError("Check debit and credit columns.")
             if not value:
-                if credit or "credit" not in columns:
+                if kind not in debits and (credit or kind in credits):
                     continue
                 raise ValueError("Missing debit or credit.")
+            if kind in credits:
+                raise ValueError("Debit labelled as credit.")
         else:
-            kind = row.get("type", "").lower().rstrip(".")
-            if not value:
-                raise ValueError("Missing amount.")
-            if kind in ("cr", "credit", "deposit", "received", "refund"):
+            if not value or (value < 0 and kind in credits):
+                raise ValueError("Missing or contradictory amount.")
+            if kind in credits or (not kind and value > 0):
                 continue
-            if kind not in ("dr", "debit", "withdrawal", "paid", "sent"):
-                if kind or "type" in columns:
-                    raise ValueError("Expected DR or CR.")
-                if value > 0:
-                    continue
             value = abs(value)
-        timestamp, timed = _timestamp((row["date"] + " " + row.get("time", "")).strip())
         ref = row.get("reference", "")
-        signature = (timestamp, value, row["merchant"])
-        if ref in ("", "-", "0", "--"):
-            ref = "row:" + repr((timestamp, int(value * 100), row["merchant"]))
+        signature = (timestamp, timed, value, row["merchant"])
+        if ref.lower() in ("", "-", "0", "--", "na", "n/a", "none", "null"):
+            # Without a stable payment ID, identical rows may represent repeated
+            # transfers. Preserve each occurrence rather than hiding a duplicate.
+            occurrences[signature] = occurrences.get(signature, 0) + 1
+            ref = "row:" + repr(
+                (
+                    timestamp,
+                    timed,
+                    int(value * 100),
+                    row["merchant"],
+                    occurrences[signature],
+                )
+            )
         else:
             ref = "ref:" + ref
         token = hashlib.sha256(ref.encode()).hexdigest()

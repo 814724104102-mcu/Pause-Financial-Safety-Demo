@@ -139,3 +139,35 @@ def test_invalid_feed_never_looks_empty(client, row):
     client.return_value.getresponse.return_value = reply([row])
     with pytest.raises(bank.BankError):
         bank.fetch()
+
+
+def test_inconsistent_pages_do_not_hide_debits(client):
+    client.return_value.getresponse.side_effect = [
+        reply([debit()] * 100),
+        reply([]),
+        reply([]),
+    ]
+    with pytest.raises(bank.BankError, match="Incomplete"):
+        bank.fetch()
+
+
+def test_conflicting_debit(client):
+    client.return_value.getresponse.return_value = reply([debit(), debit(amount=-2345)])
+    with pytest.raises(bank.BankError, match="changed"):
+        bank.fetch()
+
+
+def test_incomplete_http_body(client):
+    response = reply()
+    response.getheader.return_value = "999"
+    client.return_value.getresponse.return_value = response
+    with pytest.raises(bank.BankError, match="Incomplete"):
+        bank.fetch()
+
+
+def test_slow_poll_not_published(client, monkeypatch):
+    ticks = iter([0, 61])
+    monkeypatch.setattr(bank.time, "monotonic", lambda: next(ticks))
+    client.return_value.getresponse.return_value = reply()
+    with pytest.raises(bank.BankError, match="stale"):
+        bank.fetch()

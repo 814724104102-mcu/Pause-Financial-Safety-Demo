@@ -11,11 +11,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import bank, risk, india, media, statements
+from .partner import Feed
 
 
 class Monitor:
     def __init__(self):
         self.lock = threading.Lock()
+        self.feed = Feed()
+        self.version = 0
+        self.closed = False
         self.enabled = False
         self.generation = 0
         self.next_poll = 0
@@ -28,9 +32,43 @@ class Monitor:
         self.imported = 0
         self.indian_reviews = set()
 
+    def close(self):
+        with self.lock:
+            self.closed = True
+            self.generation += 1
+            self.enabled = False
+            self.rows.clear()
+            self.reports.clear()
+            self.reviewed.clear()
+            self.feed.revoke()
+            self.clear_india()
+
+    def clear_india(self):
+        self.version += 1
+        self.indian.clear()
+        self.indian_reviews.clear()
+        self.imported = 0
+
+    def expire(self):
+        if self.feed.active and not self.feed.available():
+            self.feed.revoke()
+            self.clear_india()
+
+    def receive(self, auth, event):
+        with self.lock:
+            self.expire()
+            if not self.feed.authorized(auth) or event.get("scope") != self.feed.scope:
+                raise PermissionError
+            if event.get("type") == "revoked" and set(event) == {"type", "scope"}:
+                if self.feed.active:
+                    self.clear_india()
+                self.feed.revoke()
+                return "revoked"
+            return self.feed.accept(event, self.indian, self.indian_reviews)
+
     def toggle(self, enabled):
         with self.lock:
-            if enabled and not bank.configured():
+            if self.closed or (enabled and not bank.configured()):
                 raise ValueError
             if self.enabled != enabled:
                 self.generation += 1
@@ -74,14 +112,28 @@ class Monitor:
                 self.last_sync = int(time.time())
                 self.error = ""
 
+    def sweep(self):
+        while not self.closed:
+            with self.lock:
+                self.expire()
+            time.sleep(1)
+
     def run(self):
-        while True:
+        while not self.closed:
             self.poll()
             time.sleep(1)
 
     def snapshot(self):
         with self.lock:
+            self.expire()
             return dict(
+                feed=dict(
+                    available=self.feed.available(),
+                    active=self.feed.active,
+                    until=self.feed.until,
+                    received=self.feed.received,
+                    revoked=self.feed.revoked,
+                ),
                 configured=bank.configured(),
                 enabled=self.enabled,
                 last=self.last_sync,
@@ -107,20 +159,39 @@ class Monitor:
                 if path == "/upi"
                 else india.inspect_link(values[0])
             )
+        if path == "/enable-feed":
+            with self.lock:
+                if (
+                    not self.feed.available()
+                    or self.feed.active
+                    or self.imported
+                    or data.get("consent") is not True
+                ):
+                    raise ValueError
+                self.version += 1
+                self.feed.active = True
+            return self.snapshot()
         if path == "/import":
+            with self.lock:
+                if self.feed.active:
+                    raise ValueError
+                version = self.version
             history = []
             for row in statements.parse_csv(data["csv"]):
                 history.append({**row, **risk.assess(row, history)})
             with self.lock:
+                if self.closed or version != self.version or self.feed.active:
+                    raise ValueError
+                self.version += 1
                 self.indian = history
                 self.imported = int(time.time())
                 self.indian_reviews.clear()
             return self.snapshot()
         if path == "/forget":
             with self.lock:
-                self.indian = []
-                self.imported = 0
-                self.indian_reviews.clear()
+                if self.feed.active:
+                    self.feed.revoke()
+                self.clear_india()
             return self.snapshot()
         if path == "/check":
             message = data.get("message", "")
@@ -148,6 +219,7 @@ class Monitor:
                 id=secrets.token_hex(12),
             )
             with self.lock:
+                self.expire()
                 return risk.assess(row, self.indian if currency == "INR" else self.rows)
         if path == "/review":
             with self.lock:
@@ -167,6 +239,34 @@ class Monitor:
         return self.snapshot()
 
 
+class LocalServer(ThreadingHTTPServer):
+    # Limit concurrent loopback connections and fail closed on expiry.
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def service_actions(self):
+        if time.monotonic() >= self.deadline and not self.monitor.closed:
+            self.monitor.close()
+
+    def server_close(self):
+        if hasattr(self, "monitor"):
+            self.monitor.close()
+        super().server_close()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -180,6 +280,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header(
             "Content-Security-Policy",
@@ -201,7 +305,46 @@ class Handler(BaseHTTPRequestHandler):
         name, mime = files[self.path]
         self.reply(200, Path(__file__).with_name(name).read_bytes(), mime)
 
+    def partner_event(self):
+        auth = self.headers.get("Authorization", "")
+        monitor = self.server.monitor
+        if (
+            self.headers.get("Host") != self.server.host
+            or "Origin" in self.headers
+            or not monitor.feed.authorized(auth)
+        ):
+            return self.reply(403)
+        try:
+            length = int(self.headers["Content-Length"])
+            if (
+                not 0 < length <= 2048
+                or self.headers.get_content_type() != "application/json"
+            ):
+                raise ValueError
+
+            def unique(pairs):
+                result = dict(pairs)
+                if len(result) != len(pairs):
+                    raise ValueError
+                return result
+
+            event = json.loads(self.rfile.read(length), object_pairs_hook=unique)
+            if not isinstance(event, dict):
+                raise ValueError
+            status = monitor.receive(auth, event)
+        except PermissionError:
+            return self.reply(403)
+        except OverflowError:
+            return self.reply(409)
+        except (ValueError, TypeError, RecursionError):
+            return self.reply(400)
+        return self.reply(200, json.dumps({"status": status}).encode())
+
     def do_POST(self):
+        if self.server.monitor.closed or time.monotonic() >= self.server.deadline:
+            return self.reply(403)
+        if self.path == "/partner/debit":
+            return self.partner_event()
         if (
             self.headers.get("Host") != self.server.host
             or self.headers.get("Origin") != "http://" + self.server.host
@@ -229,6 +372,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(422, json.dumps({"error": str(exc)}).encode())
                 except Exception:
                     return self.reply(422, b'{"error":"Unable to decode this media."}')
+                if self.server.monitor.closed:
+                    return self.reply(403)
                 return self.reply(200, json.dumps({"text": text}).encode())
             if (
                 not 0 < size <= (3000000 if self.path == "/import" else 25000)
@@ -238,6 +383,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError
+            if self.path == "/quit":
+                self.server.monitor.close()
+                return self.reply(200, b'{"closed":true}')
             result = self.server.monitor.action(self.path, data)
             output = json.dumps(result, allow_nan=False).encode()
         except (KeyError, ValueError, TypeError, RecursionError):
@@ -246,10 +394,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create(port=0):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    monitor = Monitor()
+    server = LocalServer(("127.0.0.1", port), Handler)
     server.host = f"127.0.0.1:{server.server_port}"
     server.token = secrets.token_urlsafe(32)
-    server.monitor = Monitor()
+    server.monitor = monitor
+    server.slots = threading.BoundedSemaphore(24)
+    server.deadline = time.monotonic() + 8 * 3600
     return server
 
 
@@ -258,12 +409,16 @@ if __name__ == "__main__":
 
     unlock()
     with create(int(os.getenv("PAUSE_PORT", "8765"))) as server:
+        threading.Thread(target=server.monitor.sweep, daemon=True).start()
         threading.Thread(target=server.monitor.run, daemon=True).start()
         print(
             f"Open this private URL on this computer: http://{server.host}/#{server.token}",
             flush=True,
         )
         try:
-            server.serve_forever()
+            server.timeout = 0.5
+            while not server.monitor.closed:
+                server.handle_request()
+                server.service_actions()
         except KeyboardInterrupt:
             pass

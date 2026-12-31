@@ -91,16 +91,44 @@ _WARNING = (
 )
 
 
+def _requests(text: str) -> str:
+    """Suppress familiar warnings without hiding a follow-up instruction."""
+    text = _normalized(text)
+    text = re.sub(_WARNING, "", text)
+    text = re.sub(
+        _SECRET + r"\s+(?:must|should|can) (?:not|never) be (?:shared|given|sent)\b",
+        "",
+        text,
+    )
+    text = re.sub(
+        _SECRET
+        + r"\s+(?:is |are )?(?:never |not )(?:needed|required) (?:for|to receive) (?:a )?(?:refund|money)",
+        "",
+        text,
+    )
+    return re.sub(
+        r"\b(?:never|do not|don['’]t|must not) (?:ever )?"
+        r"(?:share your screen|approve (?:a |an |any )?(?:upi )?(?:collect requests?|mandates?|auto[ -]?pay)|"
+        r"scan (?:a |any )?qr(?: code)?|install (?:anydesk|teamviewer))\b",
+        "",
+        text,
+    )
+
+
 def analyze(text: str) -> dict:
     """Inspect English-language cues locally. No raw text is returned or stored."""
-    message = _normalized(text)
+    message = _requests(text)
     flags = []
 
     def flag(pattern: str, points: int, reason: str):
         if re.search(pattern, message):
             flags.append((points, reason))
 
-    if re.search(_DISCLOSE + r"[^.!?]{0,45}?" + _SECRET, re.sub(_WARNING, "", message)):
+    if re.search(_DISCLOSE + r"[^.!?]{0,45}?" + _SECRET, message) or re.search(
+        _SECRET
+        + r"\s+(?:please\s+)?(?:send|share|forward|tell)\s+(?:it\s+)?(?:to\s+)?(?:us|me|here)\b",
+        message,
+    ):
         flags.append((80, "Request to disclose a security code or credential."))
     flag(
         r"\b(?:urgent(?:ly)?|immediately|right now|act now|within \d+ minutes?|last chance|final warning|asap|pay now)\b",
@@ -113,7 +141,7 @@ def analyze(text: str) -> dict:
         "Payment or transfer language.",
     )
     flag(
-        r"\b(?:keep (?:this |it )?secret|do not tell|don['’]t tell|tell no one|stay on the line)\b",
+        r"\b(?:keep (?:this |it )?secret|do not tell|don['’]t tell|tell no one|stay on the line)\b(?![^.!?]{0,25}\b(?:otp|pin|password|code)\b)",
         45,
         "Pressure to avoid independent advice.",
     )

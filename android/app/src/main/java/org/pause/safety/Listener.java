@@ -5,6 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.os.Build;
+import android.os.SystemClock;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -14,19 +18,29 @@ public final class Listener extends NotificationListenerService {
     private static final int ALERT = 42;
     // Activity and listener callbacks run on the main thread (API 27+).
     static boolean connected;
-    static String selected;
-    static int warnings;
+    static final MonitorSession session = new MonitorSession();
 
-    static boolean canWarn(NotificationManager manager) {
-        NotificationChannel channel = manager.getNotificationChannel(CHANNEL);
-        return manager.areNotificationsEnabled() && channel != null
-            && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    static boolean ready(Context context, NotificationManager manager) {
+        try {
+            if (!connected || !manager.areNotificationsEnabled()) return false;
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+            NotificationChannel channel = manager.getNotificationChannel(CHANNEL);
+            return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE
+                && manager.isNotificationListenerAccessGranted(new ComponentName(context, Listener.class));
+        } catch (SecurityException revoked) {
+            return false;
+        }
     }
 
     static void stopSession(NotificationManager manager) {
-        selected = null;
-        warnings = 0;
-        manager.cancel(ALERT);
+        session.stop();
+        try {
+            manager.cancel(ALERT);
+        } catch (SecurityException revoked) {
+            // The session is already cleared even if the OS denies notification operations.
+        }
     }
 
     @Override public void onListenerConnected() {
@@ -49,14 +63,28 @@ public final class Listener extends NotificationListenerService {
     }
 
     @Override public void onNotificationPosted(StatusBarNotification entry) {
-        if (!connected || selected == null || !selected.equals(entry.getPackageName())
-                || !android.os.Process.myUserHandle().equals(entry.getUser())) return;
+        if (session.selected() == null) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (!canWarn(manager)) {
+        if (!ready(this, manager)) {
             stopSession(manager);
             return;
         }
-        Bundle extras = entry.getNotification().extras;
+        if (entry == null || !session.selected().equals(entry.getPackageName())
+                || !android.os.Process.myUserHandle().equals(entry.getUser())) return;
+        try {
+            // getPackageUid is available at our API floor, unlike StatusBarNotification.getUid.
+            int uid = getPackageManager().getPackageUid(entry.getPackageName(), 0);
+            if (!session.matches(entry.getPackageName(), uid)) {
+                stopSession(manager);
+                return;
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | SecurityException lost) {
+            stopSession(manager);
+            return;
+        }
+        Notification notification = entry.getNotification();
+        if (notification == null || (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        Bundle extras = notification.extras;
         if (extras == null) return;
         String warning;
         try {
@@ -66,7 +94,8 @@ public final class Listener extends NotificationListenerService {
             // Third-party notification extras may be malformed. Never log them.
             return;
         }
-        if (warning == null) return;
+        if (!session.record(entry.getId(), java.util.Objects.hashCode(entry.getTag()),
+                warning, SystemClock.elapsedRealtime())) return;
         PendingIntent open = PendingIntent.getActivity(this, 0,
             new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE);
@@ -80,7 +109,6 @@ public final class Listener extends NotificationListenerService {
             .setAutoCancel(true).build();
         try {
             manager.notify(ALERT, alert);
-            warnings++;
         } catch (SecurityException revoked) {
             stopSession(manager);
         }

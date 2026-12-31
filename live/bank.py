@@ -70,7 +70,10 @@ def _page(account: str, token: str, start: float, end: float) -> list:
             raise BankError("Check Monzo authorization and in-app approval.", 300)
         if response.status != 200:
             raise BankError("Monzo transaction request failed. Check account access.")
+        expected = response.getheader("Content-Length")
         raw = response.read(_MAX_BYTES + 1)
+        if isinstance(expected, str) and int(expected) != len(raw):
+            raise BankError("Incomplete Monzo response.")
         if len(raw) > _MAX_BYTES:
             raise BankError("Monzo response exceeded the size limit.")
         data = json.loads(raw)
@@ -97,7 +100,7 @@ def _debit(item: dict, account: str, start: float, end: float) -> dict | None:
     created = item.get("created")
     if (
         not isinstance(identifier, str)
-        or not identifier
+        or not identifier.strip()
         or not isinstance(created, str)
     ):
         raise BankError("Missing Monzo transaction details.")
@@ -130,23 +133,36 @@ def fetch() -> list[dict]:
     start = end - 86400
     windows = [(start, end)]
     debits = {}
+    observed = {}
+    started = time.monotonic()
     try:
         # A full page might be truncated. Bisect with a one-second overlap and
         # deduplicate by transaction ID. Bound requests per poll for busy accounts.
         for _ in range(15):
             left, right = windows.pop()
             rows = _page(account, token, left, right)
+            if time.monotonic() - started > 60:
+                raise BankError("Monzo feed is stale. Try again shortly.")
+            # Full pages are split for coverage, but any debit already observed
+            # must still match a child page before publishing this snapshot.
+            for row in rows:
+                debit = _debit(row, account, start, end)
+                if debit is None:
+                    continue
+                key = debit["id"]
+                if observed.setdefault(key, debit) != debit:
+                    raise BankError("Monzo transactions changed during sync.")
+                if len(rows) < _LIMIT:
+                    debits[key] = debit
             if len(rows) >= _LIMIT:
                 if right - left <= 2:
                     break
                 mid = (left + right) / 2
                 windows.extend([(left, mid + 0.5), (mid - 0.5, right)])
                 continue
-            for row in rows:
-                debit = _debit(row, account, start, end)
-                if debit:
-                    debits[debit["id"]] = debit
             if not windows:
+                if observed.keys() != debits.keys():
+                    raise BankError("Incomplete Monzo transaction window.")
                 return sorted(debits.values(), key=lambda item: item["timestamp"])
     except (OSError, HTTPException, ValueError, OverflowError, RecursionError):
         raise BankError("Monzo unavailable or returned invalid data.") from None

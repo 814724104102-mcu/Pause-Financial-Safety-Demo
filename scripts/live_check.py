@@ -1,6 +1,8 @@
 """Exercise the real local dashboard using synthetic bank data and a browser."""
 
 import threading
+import time
+import secrets
 import os
 from unittest.mock import patch
 
@@ -20,7 +22,14 @@ def check():
         )
         for i in range(2)
     ]
+    feed_key = secrets.token_urlsafe(32)
     with (
+        patch.dict(
+            os.environ,
+            PAUSE_FEED_KEY=feed_key,
+            PAUSE_FEED_SCOPE="account_A",
+            PAUSE_FEED_UNTIL=str(int(time.time()) + 300),
+        ),
         create() as server,
         patch.object(bank, "configured", return_value=True),
         patch.object(bank, "fetch", return_value=sample),
@@ -106,6 +115,28 @@ def check():
             assert page.evaluate("document.documentElement.scrollWidth<=360")
             page.click("#toggle")
             expect(page.locator("article")).to_have_count(0)
+            page.check("#consent")
+            page.click("#enableFeed")
+            expect(page.locator("#feedStatus")).to_contain_text("Listening")
+            for i in range(2):
+                server.monitor.receive(
+                    "Bearer " + feed_key,
+                    dict(
+                        scope="account_A",
+                        type="posted_debit",
+                        currency="INR",
+                        merchant="Shop",
+                        timestamp=int(time.time()),
+                        amount_paise=35000,
+                        id=f"example_{i}",
+                    ),
+                )
+            expect(page.locator("#flags")).to_have_text("1", timeout=8000)
+            page.click("#forget")
+            expect(page.locator("#feedStatus")).to_contain_text("Access ended")
+            expect(page.locator("#count")).to_have_text("0")
+            page.click("#quit")
+            expect(page.locator("body")).to_contain_text("Session closed")
             assert not errors, errors
             print("Browser checks passed")
         finally:

@@ -8,6 +8,8 @@ Pause flags risky requests and unusual debit activity. It runs on your computer,
 
 ## India first
 
+[Indian bank permissions and integration checklist](docs/permissions.md) · Pause has a local, opt-in debit ingestion interface for a separately authorized adapter. It does not ship an Indian bank connection or payment initiation.
+
 **Never enter your UPI PIN to receive a refund.** If you have lost money, immediately contact your bank on a verified channel, call **1930** and report at [cybercrime.gov.in](https://cybercrime.gov.in/). The Emergency panel helps save a personal incident report. It does not file a complaint.
 
 - **UPI / QR** reads one payment QR from a photo or a pasted UPI ID/payment URI. Compare the name and amount you expected with the encoded fields. A matching name is only a text match. Verify the actual beneficiary in your bank app before paying. No UPI PIN or payment authorization is collected.
@@ -52,7 +54,7 @@ After reviewing Android's broad notification permission, explicitly select one a
 
 ## Privacy and shutdown
 
-The local server holds bank history and review status in memory. Stop and clear removes the current feed and discards in-flight results. Other open tabs may display old information until refreshed. **Closing a tab does not stop polling.** Press Ctrl+C in the terminal to shut down and invalidate the local access secret. Unset bank credentials and revoke provider access when finished. Use a private device and trusted browser, since extensions or local users may have access to displayed information.
+The local session lasts at most eight hours. The local server holds bank history and review status in memory. Stop and clear removes the current feed and discards in-flight results. Other open tabs may display old information until refreshed. **Closing a tab does not stop polling.** Use End session or press Ctrl+C in the terminal to shut down and invalidate the local access secret. Unset bank credentials and revoke provider access when finished. Use a private device and trusted browser, since extensions or local users may have access to displayed information.
 
 ## Verification
 

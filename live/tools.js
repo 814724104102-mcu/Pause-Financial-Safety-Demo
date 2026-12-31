@@ -71,15 +71,56 @@ for(const type of ["qr","voice","ocr"]){
   };
 }
 const ist = new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"});
+let indiaAlerts = false;
+const indiaNotified = new Set();
+el("consent").onchange=()=>{el("enableFeed").disabled=!el("consent").checked;};
+el("enableFeed").onclick=async()=>{
+  if(!el("consent").checked)return;
+  await refresh("enable-feed",{consent:true});
+  el("consent").checked=false;
+  el("enableFeed").disabled=true;
+};
+el("indiaAlerts").onclick=async()=>{
+  indiaAlerts=!indiaAlerts && await Notification.requestPermission()==="granted";
+  el("indiaAlerts").textContent=indiaAlerts?"Disable INR desktop alerts":"Enable INR desktop alerts";
+};
+function partnerStatus(data){
+  const f=data.feed;
+  const date=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";
+  el("feedStatus").textContent=f.revoked?"Access ended. Local feed data cleared. Reauthorize with your provider before a new session.":
+    !f.available?"Off. A consented bank adapter is required. Import a statement below for offline checks.":
+    (f.active?(f.received?"Last event "+date(f.received)+". ":"Listening. No events yet. "):
+      data.imported?"Clear your statement before starting. ":"Ready for local consent. ")+
+    "Expires "+date(f.until)+". This cannot confirm the bank connection. Stop here and revoke consent with your provider.";
+  if(f.active && data.indian.length>=500) el("feedStatus").textContent="Feed full. Further events cannot be received. Reconcile with the bank and stop the feed.";
+  el("acceptFeed").hidden=!f.available||f.active||!!data.imported;
+  el("load").disabled=el("csv").disabled=f.active;
+  el("forget").textContent=f.active?"Stop and clear INR feed":"Clear statement";
+  el("indiaAlerts").hidden=!f.active||!("Notification" in window);
+  if(!f.active){
+    indiaNotified.clear();
+    indiaAlerts=false;
+    el("indiaAlerts").textContent="Enable INR desktop alerts";
+  }
+  if(f.active){
+    const fresh=data.indian.filter(r=>!r.reviewed && r.score>=60 && !indiaNotified.has(r.id));
+    fresh.forEach(r=>indiaNotified.add(r.id));
+    if(fresh.length && indiaAlerts && Notification.permission==="granted"){
+      try{new Notification("Pause · Review recent activity",{body:"Open Pause to check flagged debits."});}
+      catch{indiaAlerts=false;error("Desktop alerts unavailable.");}
+    }
+  }
+}
 function renderIndia(data){
+  partnerStatus(data);
   const rows=data.indian||[];
-  const version=JSON.stringify([data.imported,rows]);
+  const version=JSON.stringify([data.imported,data.feed.active,rows]);
   if(version===lastIndia)return;
   lastIndia=version;
   el("count").textContent=rows.length;
   el("flags").textContent=rows.filter(r=>r.score>=30&&!r.reviewed).length;
   el("spend").textContent=money(rows.reduce((s,r)=>s+r.amount,0));
-  el("importStatus").textContent=data.imported?rows.length+" INR debits · statement only · IST":"No Indian statement loaded.";
+  el("importStatus").textContent=data.feed.active?rows.length+" partner debits · IST":data.imported?rows.length+" INR debits · statement only · IST":"No Indian statement loaded.";
   el("inFeed").replaceChildren();
   const days=new Map();
   for(const r of rows){

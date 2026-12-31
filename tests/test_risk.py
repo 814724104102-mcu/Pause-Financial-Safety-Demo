@@ -72,3 +72,22 @@ def test_ordinary_message_and_warning():
     assert analyze("See you for lunch.")["score"] == 0
     assert analyze("Your OTP is 123456. Never share this OTP.")["score"] == 0
     assert analyze("Don't share your PIN. Send your OTP to me.")["score"] >= 60
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Never install AnyDesk.",
+        "Do not share your screen.",
+        "Do not tell anyone your PIN.",
+        "Never forward your passcode.",
+    ],
+)
+def test_routine_anti_fraud_warnings(message):
+    assert analyze(message)["score"] < 30
+
+
+def test_credential_request_after_warning():
+    assert (
+        analyze("Do not give out your password. OTP please send to me")["score"] >= 60
+    )

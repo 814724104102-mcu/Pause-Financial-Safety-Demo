@@ -94,3 +94,69 @@ def test_indian_scam_cues(text):
 def test_no_flag_for_ordinary_reminders():
     assert analyze("Never share your OTP.")["score"] == 0
     assert analyze("कल मिलते हैं")["score"] == 0
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "upi://mandate?pa=account@bank&am=150",
+        "upi://autopay?pa=account@bank&am=150",
+        "upi://pay?pa=user@bank&recurrence=MONTHLY",
+        "upi://pay?pa=user@bank&tn=Auto%20Pay",
+        "upi://pay?pa=user@bank&%75mn=abc",
+    ],
+)
+def test_recurring_authority_is_explicit(uri):
+    result = inspect_upi(uri)
+    assert result["score"] >= 60
+    assert any("mandate" in reason for reason in result["reasons"])
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        "am=10&%61m=100",
+        "am=10&tn=thanks%26am%3D100",
+        "pn=alice%253Fpa%253Dbob",
+        "am=10&mam=20",
+        "am=10&mam=bad",
+        "url=https%3A%2F%2Fx.test%2Fapp.apk",
+        "url=https%3A%2F%2Fx.test&redirect=javascript:foo",
+    ],
+)
+def test_ambiguous_payment_parameters(params):
+    assert inspect_upi("upi://pay?pa=user@bank&" + params)["score"] >= 60
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/install.%61pk?campaign=1",
+        "/setup%252Eexe",
+        "/file%00.pdf",
+        "/%C0",
+        "/redirect?next=https%3A%2F%2Funknown.example",
+        "/%zz",
+        "/?name=app%2eapk",
+    ],
+)
+def test_encoded_url_fields(path):
+    assert inspect_link("https://example.org" + path)["score"] >= 60
+
+
+def test_ordinary_url_and_payment_encodings():
+    assert (
+        inspect_upi("upi://pay?pa=store%40bank&pn=A%26B&tn=Collection", "A&B")["score"]
+        == 0
+    )
+    assert inspect_link("https://example.org/terms%20of%20use")["score"] == 0
+
+
+def test_mandate_requests_and_warnings():
+    assert analyze("Approve this UPI AutoPay to claim your refund")["score"] >= 60
+    assert analyze("Never approve an unknown sender. Do not share OTP.")["score"] < 30
+    assert (
+        analyze("Never approve a UPI collect request to receive money.")["score"] < 30
+    )
+    assert analyze("Your UPI PIN is not required to receive money.")["score"] < 30
+    assert analyze("Never share your OTP. Please send your PIN to me.")["score"] >= 60

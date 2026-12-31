@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pause · UPI safety</title>
 <link rel="stylesheet" href="/ui.css">
-<header><strong><b>Ⅱ</b> Pause</strong><nav><a href="#check">Check</a><a href="#bank">Activity</a><a href="#circle">Trusted circle</a><a href="#help">Emergency</a></nav>
+<header><strong><b>Ⅱ</b> Pause</strong><nav><a href="#check">Check</a><a href="#bank">Activity</a><a href="#circle">Trusted circle</a><a href="#help">Emergency</a></nav><button id="quit">End session</button>
 <select id="language" aria-label="Safety guidance language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option></select></header>
 <main id="check">
 <p class="eyebrow">INDIA &nbsp; / &nbsp; UPI SAFETY</p>
@@ -44,6 +44,14 @@
 </div>
 <section id="bank">
 <h2>Indian bank activity</h2>
+<div id="partner">
+<h3>Authorized partner feed</h3>
+<p id="feedStatus" role="status">Checking local adapter configuration…</p>
+<div id="acceptFeed" hidden><label><input type="checkbox" id="consent"> I authorize local review of debits for the configured account until the displayed expiry. I can stop and clear at any time.</label>
+<button id="enableFeed" disabled>Start receiving debits</button></div>
+<button id="indiaAlerts" hidden>Enable INR desktop alerts</button>
+</div>
+<h3>Statement import</h3>
 <p>Import one INR account at a time. Review the last 500 rows or fewer. Import replaces your previous statement in memory. This is not a live bank connection.</p>
 <label>CSV · Date, Time, Description, Debit, Reference<input id="csv" type="file" accept=".csv,text/csv"></label>
 <div class="actions"><button id="load" class="primary">Analyze statement</button><button id="forget">Clear statement</button></div>
