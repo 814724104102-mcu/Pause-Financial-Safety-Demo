@@ -155,6 +155,7 @@ el("alerts").onclick = async () => {
   if (!alerts && Notification.permission !== "granted") error("Desktop notifications were not allowed.");
 };
 function lockScreen(reason="Session closed. Restart Pause from the terminal to reconnect."){
+  window.sandboxVisible?.(false);
   clearTimeout(timer);
   clearInterval(countdown);
   contacts.length=0;

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import bank, risk, india, media, statements
 from .partner import Feed
+from .sandbox import Sandbox
 
 
 class Monitor:
@@ -20,6 +21,8 @@ class Monitor:
         self.feed = Feed()
         self.version = 0
         self.closed = False
+        self.sandbox = Sandbox()
+        self.delivery = 0
         self.enabled = False
         self.generation = 0
         self.next_poll = 0
@@ -35,6 +38,7 @@ class Monitor:
     def close(self):
         with self.lock:
             self.closed = True
+            self.sandbox.revoke()
             self.generation += 1
             self.enabled = False
             self.rows.clear()
@@ -116,7 +120,8 @@ class Monitor:
         while not self.closed:
             with self.lock:
                 self.expire()
-            time.sleep(1)
+                self.sandbox.tick()
+            time.sleep(0.25)
 
     def run(self):
         while not self.closed:
@@ -149,7 +154,18 @@ class Monitor:
                 ],
             )
 
+    def envelope(self, state):
+        # Allocate under the monitor lock so late HTTP replies cannot undo
+        # newer stream updates, including consent revocations.
+        self.delivery += 1
+        return dict(state, sequence=self.delivery)
+
     def action(self, path, data):
+        if path.startswith("/sandbox/"):
+            with self.lock:
+                if self.closed:
+                    raise ValueError
+                return self.envelope(self.sandbox.action(path, data))
         if path in ("/upi", "/link"):
             values = [data.get(k, "") for k in ("text", "name", "amount")]
             if not all(isinstance(v, str) and len(v) <= 3000 for v in values):
@@ -298,6 +314,9 @@ class Handler(BaseHTTPRequestHandler):
             "/": ("index.html", "text/html; charset=utf-8"),
             "/tools.js": ("tools.js", "text/javascript; charset=utf-8"),
             "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
+            "/sandbox.css": ("sandbox.css", "text/css"),
+            "/sandbox.js": ("sandbox.js", "text/javascript; charset=utf-8"),
+            "/stream.js": ("stream.js", "text/javascript; charset=utf-8"),
             "/ui.css": ("ui.css", "text/css"),
         }
         if self.headers.get("Host") != self.server.host or self.path not in files:
@@ -339,6 +358,41 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, RecursionError):
             return self.reply(400)
         return self.reply(200, json.dumps({"status": status}).encode())
+
+    def sandbox_stream(self):
+        if not self.server.stream_slots.acquire(blocking=False):
+            return self.reply(429)
+        try:
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            monitor = self.server.monitor
+            end = min(self.server.deadline, time.monotonic() + 45)
+            last = None
+            heartbeat = 0
+            while time.monotonic() < end:
+                with monitor.lock:
+                    if monitor.closed:
+                        return
+                    state = monitor.sandbox.snapshot()
+                    if state != last:
+                        message = monitor.envelope(state)
+                if state != last:
+                    self.wfile.write(json.dumps(message).encode() + b"\n")
+                    last = state
+                    heartbeat = time.monotonic() + 3
+                elif time.monotonic() >= heartbeat:
+                    self.wfile.write(b"\n")
+                    heartbeat = time.monotonic() + 3
+                time.sleep(0.25)
+        except OSError:
+            pass  # Client disconnected or timed out.
+        finally:
+            self.server.stream_slots.release()
 
     def do_POST(self):
         if self.server.monitor.closed or time.monotonic() >= self.server.deadline:
@@ -383,6 +437,8 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError
+            if self.path == "/sandbox/stream":
+                return self.sandbox_stream()
             if self.path == "/quit":
                 self.server.monitor.close()
                 return self.reply(200, b'{"closed":true}')
@@ -399,6 +455,7 @@ def create(port=0):
     server.host = f"127.0.0.1:{server.server_port}"
     server.token = secrets.token_urlsafe(32)
     server.monitor = monitor
+    server.stream_slots = threading.BoundedSemaphore(5)
     server.slots = threading.BoundedSemaphore(24)
     server.deadline = time.monotonic() + 8 * 3600
     return server

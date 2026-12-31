@@ -2,7 +2,8 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pause · UPI safety</title>
 <link rel="stylesheet" href="/ui.css">
-<header><strong><b>Ⅱ</b> Pause</strong><nav><a href="#check">Check</a><a href="#bank">Activity</a><a href="#circle">Trusted circle</a><a href="#help">Emergency</a></nav><button id="quit">End session</button>
+<link rel="stylesheet" href="/sandbox.css">
+<header><strong><b>Ⅱ</b> Pause</strong><nav><a href="#check">Check</a><a href="#bank">Activity</a><a href="#circle">Trusted circle</a><a href="#help">Emergency</a><a href="#sandbox">Banking sandbox</a></nav><button id="quit">End session</button>
 <select id="language" aria-label="Safety guidance language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option></select></header>
 <main id="check">
 <p class="eyebrow">INDIA &nbsp; / &nbsp; UPI SAFETY</p>
@@ -80,5 +81,7 @@
 <button id="download">Download private incident report</button><small> Saves a plain text file. Nothing is submitted.</small></section>
 <footer>Unrecognized payment? Contact your bank through its official app or the number printed on your card. Never share a PIN or one-time passcode.</footer>
 </main>
+<section id="sandbox" hidden></section>
 <script src="/ui.js"></script><script src="/tools.js"></script>
+<script src="/sandbox.js"></script><script src="/stream.js"></script>
 </html>

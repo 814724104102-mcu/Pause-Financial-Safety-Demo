@@ -6,6 +6,17 @@ Pause flags risky requests and unusual debit activity. It runs on your computer,
 
 ![Pause UPI dashboard with a mismatched payment amount](docs/india.png)
 
+## Banking sandbox
+
+Follow the local startup steps below, open **Banking sandbox**, choose a fictional INR account and grant demo access. Click **Start feed** for simulated UPI payments every 2, 5 or 10 seconds. Try **Duplicate charge** and click **Simulate**, then expand the alert and mark it reviewed. No API key, bank login or transfer is involved.
+
+![Sandbox showing a duplicate debit and an open alert](docs/sandbox.png)
+
+* Switch between everyday payments, duplicates, rapid transfers, large debits and an already-approved fake refund collect request. All scenarios debit fictional balances. Risk scores indicate warning signs, never confirmation of fraud.
+* Playback continues when you switch tabs inside Pause. Pause stops automatic payments. Reset, revoke, session shutdown or 15-minute consent expiry clears the sandbox. It never changes real feed settings.
+* The balance covers the entire simulated session. Charts, alerts and history cover the latest 100 transactions. Each batch advances the risk engine by ten simulated minutes to avoid false speed alerts. Timestamps show actual playback time in IST.
+* The dashboard subscribes to authenticated local `POST /sandbox/stream` for newline-delimited JSON snapshots. It reconnects automatically and falls back to status requests if the stream fails. Sandbox data stays in memory and separate from the authorized partner feed.
+
 ## India first
 
 [Indian bank permissions and integration checklist](docs/permissions.md) · Pause has a local, opt-in debit ingestion interface for a separately authorized adapter. It does not ship an Indian bank connection or payment initiation.
