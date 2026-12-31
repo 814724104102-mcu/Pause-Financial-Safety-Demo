@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     print("::notice::",p.locator("body").inner_text()[:120])
     if "External Content Notice" in p.title():
         print("::notice::"+p.locator("body").inner_text().replace("\n"," ")[:600])
-        proceed = p.locator("button,a").filter(has_text="Continue").first
+        proceed = p.get_by_text("Open the page", exact=True)
         proceed.click(timeout=12000)
     p.check("#sbConsent")
     print("::notice::Consent ready")
