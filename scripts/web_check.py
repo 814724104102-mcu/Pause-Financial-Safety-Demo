@@ -4,18 +4,20 @@ import os, sys
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN", "/usr/bin/chromium"))
     p = b.new_page(viewport={"width": 360, "height": 800})
-    p.on("console", lambda msg: print(msg.text[:550]))
-    p.on("pageerror", lambda e: print(e))
-    p.on("requestfailed", lambda r: print(r.url, r.failure))
+    p.on("console", lambda msg: print("::notice::"+msg.text[:550].replace("\n"," ")) )
+    p.on("pageerror", lambda e: print("::notice::",e))
+    p.on("requestfailed", lambda r: print("::notice::",r.url, r.failure))
     if len(sys.argv) < 2:
         p.route(
             "https://test.local/",
             lambda r: r.fulfill(path="docs/index.html", content_type="text/html"),
         )
     response = p.goto(sys.argv[1] if len(sys.argv) > 1 else "https://test.local/")
-    print(response.status, p.url, p.title())
+    print("::notice::",response.status, p.url, p.title())
     p.set_default_timeout(45000)
+    print("::notice::",p.locator("body").inner_text()[:120])
     p.check("#sbConsent")
+    print("::notice::Consent ready")
     p.click("#sbGrant")
     p.select_option("#sbInterval", "2")
     p.click("#sbStart")

@@ -19,5 +19,6 @@ jobs:
           url="https://raw.githack.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/index.html"
           curl --retry 3 -fsSL "$url" -o /tmp/pause.html
           cmp docs/index.html /tmp/pause.html
+          echo "::notice::Hosted file verified"
           CHROME_BIN=$(command -v google-chrome) python -u scripts/web_check.py "$url"
           echo "[Open Pause]($url)" >> "$GITHUB_STEP_SUMMARY"
