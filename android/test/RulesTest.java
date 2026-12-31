@@ -12,6 +12,16 @@ public final class RulesTest {
             String warning = Rules.warning(risky);
             assert warning != null && !warning.contains("123456") && !warning.contains("example.org");
         }
-        System.out.println("12 device classifier cases passed.");
+        for (String safe : new String[]{"Cashback credited", "Never share UPI PIN to receive money",
+                "अपना ओटीपी शेयर न करें", "ஓடிபி எண்ணை பகிர வேண்டாம்", "பணம் பெறப்பட்டது"}) {
+            assert Rules.warning(safe) == null : safe;
+        }
+        for (String risky : new String[]{"Scan the QR to receive a refund", "Approve collect request for cashback",
+                "रिफंड पाने के लिए QR स्कैन करें", "कैशबैक के लिए यूपीआई पिन डालें",
+                "अपना ओटीपी भेजें", "अभी KYC अपडेट करें", "உடனே பணம் அனுப்பவும்",
+                "ஓடிபி எண்ணை பகிரவும்", "பணம் பெற QR ஸ்கேன் செய்யவும்", "Enter UPI PIN to receive prize"}) {
+            assert Rules.warning(risky) != null : risky;
+        }
+        System.out.println("27 device classifier cases passed.");
     }
 }

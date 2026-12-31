@@ -36,3 +36,23 @@ article{border-top:1px solid var(--line);padding:22px 0}
 article p,#result p{margin-top:12px;color:#d8e5ff}
 footer{padding:28px 0 48px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}#result{min-height:0}header span{font-size:.72rem}}
+nav,.stats{display:flex;gap:20px;flex-wrap:wrap}
+a{color:var(--mint);text-underline-offset:4px}
+header select{width:auto}
+.stats{margin:25px 0;gap:12px}
+.stats div{flex:1;border:1px solid var(--line);padding:16px;border-radius:14px;background:#0d192b;color:var(--mute);font-size:.85rem}
+.stats strong{display:block;font-size:1.55rem;color:var(--mint)}
+input[type=checkbox]{display:inline;width:auto}
+input[type=file]{font-size:.85rem}
+#bank,.actions{margin-bottom:20px}
+#inFeed,#feed{max-height:490px;overflow:auto}
+#pause{border-left:3px solid #ffbf67;padding:12px;background:#19233b;margin-bottom:15px}
+.switch button{padding:10px 7px;white-space:nowrap}
+#result:empty{min-height:0}
+#result li{margin-bottom:6px}
+#chart progress{width:60%;accent-color:var(--mint)}
+#chart{margin-bottom:14px}
+section,main{scroll-margin-top:12px}
+#mediaStatus{color:var(--mint)}
+@media(max-width:600px){.stats div{padding:10px;min-width:90px}.stats strong{font-size:1rem}nav{order:3;gap:13px}header select{max-width:47%}.stats{gap:5px}.switch{display:grid;grid-template-columns:1fr 1fr}}
+h1{overflow-wrap:anywhere}

@@ -21,6 +21,6 @@ The first command runs classifier checks with just a JDK. The other commands req
 
 ## Limits and device checks
 
-The listener filters the package and user profile before reading title, text and expanded text. It considers at most 4,096 characters. English heuristics can miss obfuscated, redacted, grouped, image-only or non-English content. Only fixed warning descriptions are shown, with the latest replacing the previous warning. Warning counts can include repeated notification updates. Android notification settings, work-profile policy, Do Not Disturb and OEM background restrictions may limit delivery.
+The listener filters the package and user profile before reading title, text and expanded text. It considers at most 4,096 characters. English, Hindi and Tamil heuristics (including UPI refund and QR prompts) can miss obfuscated, redacted, grouped, image-only or non-English content. Only fixed warning descriptions are shown, with the latest replacing the previous warning. Warning counts can include repeated notification updates. Android notification settings, work-profile policy, Do Not Disturb and OEM background restrictions may limit delivery.
 
 On a test device use a controlled notification publisher with fictional data. Check that a normal receipt causes no warning and “Urgent payment request” triggers a generic warning only after selection and consent. Repeat from a different app and after stopping, revoking access and restarting the process. Verify no original message details appear in the warning. Do not use actual financial details in testing.

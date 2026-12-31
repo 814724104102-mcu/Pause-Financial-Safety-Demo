@@ -26,20 +26,24 @@ function assessment(data) {
   const score = node("span",heading+" · "+data.score+"/100","score "+(high?"high":review?"review":"low"));
   const list = node("ul","");
   data.reasons.forEach(reason => list.append(node("li",reason)));
-  return [score,list,node("p",data.advice)];
+  const details = node("div","");
+  for(const [key,value] of Object.entries(data.details||{})) details.append(node("p",key+" · "+value));
+  return [score,details,list,node("p",data.advice)];
 }
 
 let checkId = 0, timer;
 function resetResult() {
   clearTimeout(timer);
   checkId++;
+  clearInterval(countdown);
+  el("pause").hidden=true;
   el("result").textContent = "Waiting for a request.";
 }
 async function check(path, body) {
   const current = ++checkId;
   try {
     const data = await api(path,body);
-    if (current === checkId) el("result").replaceChildren(...assessment(data));
+    if (current === checkId) showRisk(data,path,body);
   } catch (err) {
     if (current === checkId) el("result").textContent = err.message;
   }
@@ -56,16 +60,19 @@ el("payPane").onsubmit = e => {
 };
 el("clear").onclick = () => {
   el("message").value = "";
-  el("payPane").reset();
+  for (const id of ["payPane","upiPane","linkPane"]) el(id).reset();
+  el("mediaStatus").textContent="";
+  el("ocr").value=el("voice").value="";
   resetResult();
 };
-for (const tab of ["text","pay"]) {
+for (const tab of ["text","pay","upi","link"]) {
   el(tab+"Tab").onclick = () => {
-    for (const id of ["text","pay"]) {
+    for (const id of ["text","pay","upi","link"]) {
       el(id+"Pane").hidden = id !== tab;
       el(id+"Tab").setAttribute("aria-pressed",id === tab);
     }
     resetResult();
+    el("mediaStatus").textContent="";
     if (tab === "text") el("message").oninput();
   };
 }
@@ -73,6 +80,7 @@ for (const tab of ["text","pay"]) {
 let enabled = false, alerts = false, previous = "", requestId = 0;
 const notified = new Set();
 function render(data) {
+  renderIndia(data);
   enabled = data.enabled;
   el("badge").textContent = !enabled ? "Off" : data.error ? "Stale" : data.last ? "Monitoring" : "Starting";
   el("toggle").textContent = enabled ? "Stop and clear" : "Start monitoring";
@@ -137,7 +145,9 @@ el("alerts").onclick = async () => {
   el("alerts").textContent = alerts ? "Disable desktop alerts" : "Enable desktop alerts";
   if (!alerts && Notification.permission !== "granted") error("Desktop notifications were not allowed.");
 };
+function connect(){
 if (token) {
   refresh();
   setInterval(()=>refresh(),3000);
 } else error("Open the full private URL from the terminal to connect.");
+}

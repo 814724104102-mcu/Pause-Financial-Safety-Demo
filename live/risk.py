@@ -47,7 +47,9 @@ def assess(transaction: dict, history: list[dict]) -> dict:
         name = _normalized(row["merchant"])
         if name:
             known.add(name)
-        if age <= 300:
+        if age <= 300 and not any(
+            str(key).startswith("in-day-") for key in (row["id"], transaction["id"])
+        ):
             rapid += 1
             if merchant and name == merchant and row["amount"] == amount:
                 duplicate = True

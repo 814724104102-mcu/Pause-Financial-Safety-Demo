@@ -1,0 +1,8 @@
+body { width: 315px; background: #0c1328; color: #e6efff; font: 14px/1.5 system-ui; padding: 20px; margin: 0 }
+header { color: #67edd5; font-weight: 750; letter-spacing: .12em }
+header span { float: right; letter-spacing: normal; font-weight: 500 }
+h1 { font-size: 23px; margin: 20px 0 0 }
+p, footer { color: #becce4 }
+ul { padding: 0; list-style: none }
+li { margin: 10px 0; padding: 10px; background: #222e46; border-left: 3px solid #ffbb80 }
+footer { border-top: 1px solid #3b4966; padding-top: 12px; font-size: 13px }

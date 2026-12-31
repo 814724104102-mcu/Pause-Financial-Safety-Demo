@@ -1,41 +1,76 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pause · Financial safety</title>
+<title>Pause · UPI safety</title>
 <link rel="stylesheet" href="/ui.css">
-<header><strong><b>Ⅱ</b> Pause</strong><span>Private workspace · This computer</span></header>
-<main>
-<p class="eyebrow">FINANCIAL SAFETY</p>
-<h1>Before you pay</h1>
-<p>Check a suspicious request or watch for unusual spending. Pause can flag warning signs but cannot stop a transfer.</p>
+<header><strong><b>Ⅱ</b> Pause</strong><nav><a href="#check">Check</a><a href="#bank">Activity</a><a href="#circle">Trusted circle</a><a href="#help">Emergency</a></nav>
+<select id="language" aria-label="Safety guidance language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option></select></header>
+<main id="check">
+<p class="eyebrow">INDIA &nbsp; / &nbsp; UPI SAFETY</p>
+<h1>Think twice. Pay once.</h1>
+<p><span id="guide">You never need to enter a UPI PIN to receive money. Verify the payee in your bank app.</span></p>
 <p id="error" role="alert" hidden></p>
+<div class="stats"><div>INR debits<strong id="spend">₹0</strong></div><div>Payments reviewed by rules<strong id="count">0</strong></div><div>Needs review<strong id="flags">0</strong></div></div>
 <div class="grid">
 <section>
 <h2>Check a request</h2>
-<div class="switch"><button id="textTab" aria-pressed="true">Message</button><button id="payTab" aria-pressed="false">Payment</button></div>
-<div id="textPane">
+<div class="switch"><button id="upiTab" aria-pressed="true">UPI / QR</button><button id="linkTab">Link</button><button id="textTab" aria-pressed="false">Message</button><button id="payTab" aria-pressed="false">Payment</button></div>
+<form id="upiPane" autocomplete="off">
+<label>UPI ID or payment URI<input name="text" required maxlength="3000" placeholder="merchant@bank or upi://pay?…"></label>
+<label class="upload">Scan a QR image<input id="qr" type="file" accept="image/png,image/jpeg,image/webp" capture="environment"></label>
+<div class="row"><label>Expected name<input name="name" maxlength="120" placeholder="Optional"></label><label>Expected ₹<input name="amount" type="number" min="0.01" step="0.01" placeholder="Optional"></label></div>
+<button class="primary">Inspect UPI request</button>
+</form>
+<form id="linkPane" hidden autocomplete="off"><label>Web address<input name="text" required maxlength="3000" placeholder="https://…"></label><p>Checks the address without visiting it.</p><button class="primary">Inspect link</button></form>
+<div id="textPane" hidden>
 <label for="message">Paste a redacted message</label>
 <textarea id="message" maxlength="3000" placeholder="Remove names, account numbers, passwords and codes first." spellcheck="false" autocomplete="off"></textarea>
-<small>English text is assessed on this computer as you type.</small></div>
+<small>English, Hindi and Tamil · Local processing only. Use redacted files you are authorized to share.</small>
+<label>Screenshot or email image<input id="ocr" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Voice recording · WAV, up to 90 seconds<input id="voice" type="file" accept=".wav"></label>
+<small>Uses the selected language. Verify extracted text before relying on a result.</small></div>
 <form id="payPane" hidden autocomplete="off">
 <label>Merchant or recipient alias<input name="merchant" maxlength="100" required></label>
-<div class="row"><label>Amount<input name="amount" type="number" step=".01" min=".01" max="9999999999.99" required></label><label>Currency<select name="currency"><option>GBP</option><option>INR</option><option>USD</option><option>EUR</option></select></label></div>
+<div class="row"><label>Amount<input name="amount" type="number" step=".01" min=".01" max="9999999999.99" required></label><label>Currency<select name="currency"><option>INR</option><option>GBP</option><option>USD</option><option>EUR</option></select></label></div>
 <p>Uses available same-currency history. This check never submits or stores a payment.</p>
 <button class="primary">Assess payment</button>
 </form>
-<button id="clear">Clear inputs</button>
+<p id="mediaStatus" role="status"></p><button id="clear">Clear inputs</button>
 </section>
 <section><h2>Risk assessment</h2>
 <div id="result" role="status">Waiting for a request.</div>
+<div id="pause" hidden><p id="action"></p><button id="ack">I checked independently</button> <a href="#circle">Ask for help</a></div>
 <small>Points reflect rules, not the probability of fraud. A low score cannot verify a recipient.</small>
 </section>
 </div>
+<section id="bank">
+<h2>Indian bank activity</h2>
+<p>Import one INR account at a time. Review the last 500 rows or fewer. Import replaces your previous statement in memory. This is not a live bank connection.</p>
+<label>CSV · Date, Time, Description, Debit, Reference<input id="csv" type="file" accept=".csv,text/csv"></label>
+<div class="actions"><button id="load" class="primary">Analyze statement</button><button id="forget">Clear statement</button></div>
+<p id="importStatus" role="status"></p><div id="chart"></div><div id="inFeed"></div>
+</section>
 <section>
-<div class="row"><h2>Bank activity</h2><span id="badge">Off</span></div>
+<div class="row"><h2>Monzo · optional GBP feed</h2><span id="badge">Off</span></div>
 <p id="status" role="status">Checking local connection…</p>
 <div class="actions"><button class="primary" id="toggle" disabled>Start monitoring</button><button id="alerts" disabled>Enable desktop alerts</button></div>
 <p id="privacy">Monzo · GBP debits from the last 24 hours. Reads your account about once a minute while enabled. Stop to clear loaded history. Closing this tab does not stop polling. Use Stop and clear or shut down the server.</p>
 <div id="feed"></div></section>
+<div class="grid"><section id="circle"><h2>Trusted circle</h2>
+<p>Save up to three Indian mobile contacts for this tab. No alert is sent automatically. A link opens your phone or SMS app for confirmation.</p>
+<form id="person"><label>Name<input name="alias" required maxlength="35"></label><label>10-digit mobile<input name="phone" required type="tel" pattern="[6-9][0-9]{9}"></label>
+<label><input type="checkbox" required> They agreed to help.</label><button class="primary">Add contact</button></form><div id="people"></div>
+</section>
+<section id="profile"><h2>My safety settings</h2>
+<label>Display name<input id="alias" maxlength="40" placeholder="Your name"></label>
+<label>Flag payments above ₹<input type="number" min="1" id="limit" value="25000"></label>
+<p>Changes apply to new checks in this tab. Pause does not authorize or stop payments.</p>
+<h2>Practice</h2><p id="quiz"></p><div class="actions"><button id="yes">Proceed</button><button id="no">Pause</button><button id="next">Next case</button></div><p id="lesson" role="status"></p></section></div>
+<section id="help"><h2>Lost money or shared a code?</h2>
+<p id="urgent">Call 1930 immediately and contact your bank through its official app. Save transaction references, screenshots and times. Report the incident to the National Cyber Crime Reporting Portal.</p>
+<div class="actions"><a href="tel:1930">Call 1930</a><a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in ↗</a></div>
+<label>Incident notes · Do not include PINs, passwords or OTPs<textarea id="incident" placeholder="Time, amount, payment reference, contact with bank…"></textarea></label>
+<button id="download">Download private incident report</button><small> Saves a plain text file. Nothing is submitted.</small></section>
 <footer>Unrecognized payment? Contact your bank through its official app or the number printed on your card. Never share a PIN or one-time passcode.</footer>
 </main>
-<script src="/ui.js"></script>
+<script src="/ui.js"></script><script src="/tools.js"></script>
 </html>

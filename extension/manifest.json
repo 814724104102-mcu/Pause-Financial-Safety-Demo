@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Pause · Check before paying",
+  "version": "1.0.0",
+  "description": "Check the current URL and selected page text locally for common UPI, KYC and payment scam indicators.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Check this URL and selected text with Pause",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {"extension_pages": "default-src 'self'; connect-src 'none'; object-src 'none'"}
+}

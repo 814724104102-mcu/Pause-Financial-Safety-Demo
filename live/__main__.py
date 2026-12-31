@@ -10,7 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import bank, risk
+from . import bank, risk, india, media, statements
 
 
 class Monitor:
@@ -24,6 +24,9 @@ class Monitor:
         self.rows = []
         self.reports = []
         self.reviewed = set()
+        self.indian = []
+        self.imported = 0
+        self.indian_reviews = set()
 
     def toggle(self, enabled):
         with self.lock:
@@ -84,17 +87,46 @@ class Monitor:
                 last=self.last_sync,
                 error=self.error,
                 wait=max(0, math.ceil(self.next_poll - time.time())),
+                imported=self.imported,
+                indian=[
+                    dict(r, reviewed=r["id"] in self.indian_reviews)
+                    for r in reversed(self.indian)
+                ],
                 items=[
                     dict(r, reviewed=r["id"] in self.reviewed) for r in self.reports
                 ],
             )
 
     def action(self, path, data):
+        if path in ("/upi", "/link"):
+            values = [data.get(k, "") for k in ("text", "name", "amount")]
+            if not all(isinstance(v, str) and len(v) <= 3000 for v in values):
+                raise ValueError
+            return (
+                india.inspect_upi(*values)
+                if path == "/upi"
+                else india.inspect_link(values[0])
+            )
+        if path == "/import":
+            history = []
+            for row in statements.parse_csv(data["csv"]):
+                history.append({**row, **risk.assess(row, history)})
+            with self.lock:
+                self.indian = history
+                self.imported = int(time.time())
+                self.indian_reviews.clear()
+            return self.snapshot()
+        if path == "/forget":
+            with self.lock:
+                self.indian = []
+                self.imported = 0
+                self.indian_reviews.clear()
+            return self.snapshot()
         if path == "/check":
             message = data.get("message", "")
             if not isinstance(message, str) or len(message) > 3000:
                 raise ValueError
-            return risk.analyze(message)
+            return india.analyze(message)
         if path == "/payment":
             merchant = data["merchant"]
             currency = data["currency"]
@@ -116,13 +148,16 @@ class Monitor:
                 id=secrets.token_hex(12),
             )
             with self.lock:
-                return risk.assess(row, self.rows)
+                return risk.assess(row, self.indian if currency == "INR" else self.rows)
         if path == "/review":
             with self.lock:
                 key = data["id"]
-                if not any(row["id"] == key for row in self.rows):
+                if any(row["id"] == key for row in self.indian):
+                    self.indian_reviews.add(key)
+                elif any(row["id"] == key for row in self.rows):
+                    self.reviewed.add(key)
+                else:
                     raise ValueError
-                self.reviewed.add(key)
         elif path == "/start":
             self.toggle(True)
         elif path == "/stop":
@@ -157,6 +192,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
+            "/tools.js": ("tools.js", "text/javascript; charset=utf-8"),
             "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
             "/ui.css": ("ui.css", "text/css"),
         }
@@ -177,8 +213,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403)
         try:
             size = int(self.headers["Content-Length"])
+            if self.path in ("/qr", "/ocr", "/voice"):
+                if (
+                    not 0 < size <= 6_000_000
+                    or self.headers.get_content_type() != "application/octet-stream"
+                ):
+                    raise ValueError
+                try:
+                    text = media.extract(
+                        self.path[1:],
+                        self.rfile.read(size),
+                        self.headers.get("X-Language", "en"),
+                    )
+                except ValueError as exc:
+                    return self.reply(422, json.dumps({"error": str(exc)}).encode())
+                except Exception:
+                    return self.reply(422, b'{"error":"Unable to decode this media."}')
+                return self.reply(200, json.dumps({"text": text}).encode())
             if (
-                not 0 < size <= 20000
+                not 0 < size <= (3000000 if self.path == "/import" else 25000)
                 or self.headers.get_content_type() != "application/json"
             ):
                 raise ValueError
@@ -201,6 +254,9 @@ def create(port=0):
 
 
 if __name__ == "__main__":
+    from .access import unlock
+
+    unlock()
     with create(int(os.getenv("PAUSE_PORT", "8765"))) as server:
         threading.Thread(target=server.monitor.run, daemon=True).start()
         print(

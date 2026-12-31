@@ -16,3 +16,8 @@ assets/xy/
 .env
 .env.*
 *.log
+client_secret*.json
+credentials.json
+*.csv
+*.wav
+*.apk

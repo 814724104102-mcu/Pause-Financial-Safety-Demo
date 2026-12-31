@@ -1,6 +1,7 @@
 """Exercise the real local dashboard using synthetic bank data and a browser."""
 
 import threading
+import os
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright, expect
@@ -27,20 +28,73 @@ def check():
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
-            executable_path="/usr/bin/chromium", args=["--disable-dev-shm-usage"]
+            executable_path=os.environ.get("CHROME_BIN", "/usr/bin/chromium"),
+            args=["--disable-dev-shm-usage"],
         )
         try:
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
             page.goto(f"http://{server.host}/#{server.token}")
+            page.fill("#upiPane input[name=name]", "Books")
+            page.fill("#upiPane input[name=amount]", "50")
+            import io
+            from PIL import Image
+            import zxingcpp as z
+
+            qr = z.write_barcode_to_image(
+                z.create_barcode(
+                    "upi://pay?pa=store@upi&pn=Stationery&am=500&cu=INR",
+                    z.BarcodeFormat.QRCode,
+                ),
+                scale=8,
+            )
+            raw = io.BytesIO()
+            Image.frombytes("L", memoryview(qr).shape[::-1], bytes(qr)).save(
+                raw, format="PNG"
+            )
+            page.set_input_files(
+                "#qr", dict(name="qr.png", mimeType="image/png", buffer=raw.getvalue())
+            )
+            expect(page.locator("#result")).to_contain_text("Mismatch")
+            expect(page.locator("#ack")).to_be_disabled()
+            page.click("#linkTab")
+            page.fill("#linkPane input", "http://upi-verify.example/install.apk")
+            page.click("#linkPane button")
+            expect(page.locator("#result")).to_contain_text("High concern")
+            page.click("#textTab")
             page.fill("#message", "Please share your PIN immediately")
             expect(page.locator("#result")).to_contain_text("High concern")
             page.click("#payTab")
-            page.fill("input[name=amount]", "5000")
+            page.fill("#payPane input[name=amount]", "150000")
             page.fill("input[name=merchant]", "Example")
             page.click("#payPane button")
-            expect(page.locator("#result")).to_contain_text("Review")
+            expect(page.locator("#result")).to_contain_text(
+                "Above your personal threshold"
+            )
+            page.set_input_files(
+                "#csv",
+                dict(
+                    name="statement.csv",
+                    mimeType="text/csv",
+                    buffer=b"Date,Time,Description,Debit,Reference\n15/05/2026,10:10,Shop,200,A\n15/05/2026,10:11,Shop,200,B",
+                ),
+            )
+            page.click("#load")
+            expect(page.locator("#flags")).to_have_text("1")
+            page.click("#forget")
+            expect(page.locator("#inFeed article")).to_have_count(0)
+            page.fill("#person [name=alias]", "Friend")
+            page.fill("#person [name=phone]", "9999999999")
+            page.check("#person [type=checkbox]")
+            page.click("#person button")
+            expect(page.locator("#people")).to_contain_text("Draft SMS")
+            page.click("#people button")
+            page.select_option("#language", "ta")
+            expect(page.locator("#guide")).to_contain_text("பணம்")
+            with page.expect_download() as download:
+                page.click("#download")
+            assert download.value.suggested_filename == "pause-incident.txt"
             page.click("#toggle")
             expect(page.locator("#badge")).to_have_text("Starting")
             server.monitor.poll()
