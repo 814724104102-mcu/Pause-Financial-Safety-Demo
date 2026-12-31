@@ -28,17 +28,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
       - run: sh android/test.sh
       - run: gradle -p android :app:assembleDebug :app:lintDebug :app:bundleRelease :app:lintRelease
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: pause-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: pause-android-unsigned
           path: android/app/build/outputs/bundle/release/*.aab
