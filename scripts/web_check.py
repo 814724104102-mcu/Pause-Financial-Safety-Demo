@@ -16,6 +16,10 @@ with sync_playwright() as pw:
     print("::notice::",response.status, p.url, p.title())
     p.set_default_timeout(45000)
     print("::notice::",p.locator("body").inner_text()[:120])
+    if "External Content Notice" in p.title():
+        print("::notice::"+p.locator("body").inner_text().replace("\n"," ")[:600])
+        proceed = p.locator("button,a").filter(has_text="Continue").first
+        proceed.click(timeout=12000)
     p.check("#sbConsent")
     print("::notice::Consent ready")
     p.click("#sbGrant")
